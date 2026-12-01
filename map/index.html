@@ -238,7 +238,7 @@ footer b{font-family:var(--f-data);font-weight:500;color:var(--ink)}
         <div class="sec-h"><h2>Centre-wise संख्या</h2><span class="msg" id="cnote"></span></div>
         <div class="tbl"><table id="ctab"><tbody><tr><td class="empty">डेटा लोड हो रहा है…</td></tr></tbody></table></div>
       </section>
-      <section class="sec">
+      <section class="sec" id="stSec">
         <div class="sec-h"><h2>छात्र सूची</h2><span class="msg" id="pnote"></span></div>
         <div id="stabWrap"></div>
       </section>
@@ -268,9 +268,8 @@ footer b{font-family:var(--f-data);font-weight:500;color:var(--ink)}
 <script>
 // Apps Script web app (map/apps_script/Code.gs). Public summary = centre list and counts only;
 // student rows come back only after login (a centre or district gets its own, admin gets all).
-const APP_VERSION = '2.1';  // shown in the footer; bump on every release
+const APP_VERSION = '2.2';  // shown in the footer; bump on every release
 const API_URL ='https://script.google.com/macros/s/AKfycbxxOho9vf1BtsKzfV0EtxybtDoOsCK8SMI7k0EgX14ZAas_dKAuRKoL7YjfShu-WN-mAg/exec';
-const PREVIEW = ["Student PEN","Student Name","Sex","Father Name","Mother Name","Mobile No","Eligible Class to Import","Block Name","Last School Name","Centre Name"];
 const TAB = {survey:"All Student"};
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString("en-IN");
@@ -390,15 +389,14 @@ function visibleRows(){
 function renderStudents(){
   const w=$("stabWrap"), dl=$("dlX");
   if (!session){
+    $("stSec").hidden=false;
     w.innerHTML=`<div class="locked">छात्रों के नाम और मोबाइल वाली सूची देखने और Excel डाउनलोड करने के लिए दाईं ओर <b>Login</b> करें।<br>Login ID पता न हो तो <b>Centre Code</b> tab में अपना centre खोजें।</div>`;
     $("pnote").textContent=""; dl.disabled=true; $("dlNote").textContent="छात्र सूची के लिए login करें"; return;
   }
+  // Logged in: no on-page student table — the full list is the Excel download in the side panel.
+  $("stSec").hidden=true; w.innerHTML=""; $("pnote").textContent="";
   const v=visibleRows();
-  if (!v){ w.innerHTML=`<div class="locked">छात्र सूची लोड हो रही है…</div>`; $("pnote").textContent=""; $("sN").textContent="…"; dl.disabled=true; return; }
-  const cols=PREVIEW.map(x=>v.headers.indexOf(x)).filter(i=>i>=0), LIMIT=300;
-  w.innerHTML=`<div class="tbl"><table><thead><tr><th class="n">#</th>${cols.map(i=>`<th>${esc(v.headers[i])}</th>`).join("")}</tr></thead><tbody>`+
-    (v.rows.length?v.rows.slice(0,LIMIT).map((r,n)=>`<tr><td class="n">${n+1}</td>${cols.map(i=>`<td>${esc(r[i])}</td>`).join("")}</tr>`).join(""):`<tr><td class="empty" colspan="${cols.length+1}">इस चयन में कोई छात्र नहीं है</td></tr>`)+`</tbody></table></div>`;
-  $("pnote").textContent = v.rows.length>LIMIT ? `पहले ${LIMIT} छात्र दिख रहे हैं — पूरी सूची (${fmt(v.rows.length)}) Excel में मिलेगी` : `${fmt(v.rows.length)} छात्र`;
+  if (!v){ $("sN").textContent="…"; dl.disabled=true; $("dlNote").textContent="छात्र सूची लोड हो रही है…"; return; }
   dl.disabled=!v.rows.length;
   $("dlNote").textContent = `${fmt(v.rows.length)} छात्र · Centre-wise Count + MAP Data + NIOS Format`;
 }
