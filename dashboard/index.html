@@ -743,28 +743,26 @@
     }
 
     // "Not Studying" = the students actually taken for NIOS centre mapping (map portal,
-    // ooss.dataimpact.in/map): survey status Not Studying, minus Death and the remark
-    // exclusions (studying elsewhere, 12th passed, duplicate entry) and repeat PENs.
-    // One number everywhere on this page, same as the map portal. If the map API is
-    // unreachable the survey count stays as it is.
+    // ooss.dataimpact.in/map): survey status Not Studying, minus Death, the remark exclusions
+    // (studying elsewhere, 12th passed, duplicate entry) and repeat PENs. Willing / mode are
+    // counted among those same students, so every number on this page uses one base, the
+    // same as the map portal. If the map API can't be reached the survey counts stay.
     const MAP_API_URL = 'https://script.google.com/macros/s/AKfycbxxOho9vf1BtsKzfV0EtxybtDoOsCK8SMI7k0EgX14ZAas_dKAuRKoL7YjfShu-WN-mAg/exec';
     async function applyMapCounts(s) {
       try {
-        const res = await fetch(MAP_API_URL + '?action=summary');
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 60000);
+        const res = await fetch(MAP_API_URL + '?action=dash', { signal: ctl.signal });
+        clearTimeout(timer);
         const m = await res.json();
-        if (!m.ok || !m.centres || !m.survey) return;
-        const districtOf = new Map(m.centres.map(c => [c[0], c[2]]));
-        const byDistrict = {};
-        let total = 0;
-        Object.entries(m.survey).forEach(([udise, v]) => {
-          const n = (v && v[0]) || 0, d = districtOf.get(udise);
-          total += n;
-          if (d) byDistrict[d] = (byDistrict[d] || 0) + n;
+        if (!m.ok || !m.notStudying) return;
+        s.notStudying = m.notStudying;
+        s.willing = m.willing; s.unwilling = m.unwilling;
+        s.modeRegular = m.modeRegular; s.modeNios = m.modeNios;
+        Object.entries(s.districtBreakdown || {}).forEach(([dist, d]) => {
+          const x = (m.districts || {})[dist] || { notStudying: 0, willing: 0 };
+          d.notStudying = x.notStudying; d.willing = x.willing;
         });
-        if (!total) return;
-        s.notStudying = total;
-        Object.entries(s.districtBreakdown || {}).forEach(([dist, d]) => { d.notStudying = byDistrict[dist] || 0; });
-      } catch (e) { /* keep the survey count */ }
+      } catch (e) { /* keep the survey counts */ }
     }
 
     (async function init() {
