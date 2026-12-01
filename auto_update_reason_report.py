@@ -73,12 +73,32 @@ def fetch_data():
     print(f"Fetched {len(df)} total survey records.")
     return df
 
+MAP_SHEET_ID = "1_O6YJji1mC3-8n4uhz1IBZnY-4CDXDPM8jBt-tgRcMI"  # NIOS centre map sheet (ooss.dataimpact.in/map)
+MAP_TAB = "All Student Data"  # header in row 2, Student PEN in column A
+
+def fetch_mapped_pens():
+    """PENs of the students taken for NIOS centre mapping: survey Not Studying minus Death,
+    remark exclusions (studying elsewhere / 12th passed / duplicate entry) and repeat PENs.
+    Same set as the map portal and the dashboard's Not Studying box. None if unreadable."""
+    try:
+        creds = Credentials.from_service_account_file(CREDS_FILE, scopes=['https://www.googleapis.com/auth/spreadsheets.readonly'])
+        col = gspread.authorize(creds).open_by_key(MAP_SHEET_ID).worksheet(MAP_TAB).col_values(1)
+        pens = {p.strip() for p in col[2:] if p.strip()}
+        print(f"Fetched {len(pens)} mapped students from the map sheet.")
+        return pens or None
+    except Exception as e:
+        print("Warning: could not read map sheet, using survey Not Studying count:", e)
+        return None
+
 def classify_reasons(df):
     total_surveyed = len(df)
     studying = len(df[df['status'] == 'Studying'])
     deceased = len(df[df['reason'] == 'Death'])
-    
+
     not_studying = df[(df['status'] == 'Not Studying') & (df['reason'] != 'Death')].copy()
+    mapped = fetch_mapped_pens()
+    if mapped:
+        not_studying = not_studying[not_studying['pen'].isin(mapped)].drop_duplicates('pen').copy()
     total_not_studying = len(not_studying)
     willing_students = len(not_studying[not_studying['willing'] == 'Yes'])
     
