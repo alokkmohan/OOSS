@@ -235,7 +235,7 @@ footer b{font-family:var(--f-data);font-weight:500;color:var(--ink)}
   <div class="main" id="mainView">
     <div class="list">
       <section class="sec" id="cwSec">
-        <div class="sec-h"><h2>Centre-wise संख्या</h2><span class="msg" id="cnote"></span></div>
+        <div class="sec-h"><h2>Centre-wise संख्या</h2><span class="hright"><span class="msg" id="cnote"></span><button type="button" class="hdl" id="cwDl" disabled>Excel डाउनलोड करें</button></span></div>
         <div class="tbl"><table id="ctab"><tbody><tr><td class="empty">डेटा लोड हो रहा है…</td></tr></tbody></table></div>
       </section>
       <section class="sec" id="stSec">
@@ -268,7 +268,7 @@ footer b{font-family:var(--f-data);font-weight:500;color:var(--ink)}
 <script>
 // Apps Script web app (map/apps_script/Code.gs). Public summary = centre list and counts only;
 // student rows come back only after login (a centre or district gets its own, admin gets all).
-const APP_VERSION = '2.2';  // shown in the footer; bump on every release
+const APP_VERSION = '2.3';  // shown in the footer; bump on every release
 const API_URL ='https://script.google.com/macros/s/AKfycbxxOho9vf1BtsKzfV0EtxybtDoOsCK8SMI7k0EgX14ZAas_dKAuRKoL7YjfShu-WN-mAg/exec';
 const TAB = {survey:"All Student"};
 const $ = id => document.getElementById(id);
@@ -375,7 +375,22 @@ function render(){
     (rows.length?rows.map((c,i)=>`<tr><td class="n">${i+1}</td>${showDist?`<td>${esc(c.district)}</td>`:""}<td>${esc(c.block)}</td><td>${esc(c.name)}</td><td class="code">${esc(c.udise)}</td><td class="code">${esc(c.ai||"—")}</td><td>${esc(c.gender)}</td><td class="n">${fmt(c.seats)}</td><td class="n">${fmt(c.n)}</td><td class="n">${fmt(c.m)}</td><td class="n">${fmt(c.f)}</td><td class="n ${c.seats-c.n<0?"over":""}">${fmt(c.seats-c.n)}</td></tr>`).join(""):`<tr><td colspan="12" class="empty">कोई centre नहीं मिला</td></tr>`)+`</tbody>`+
     (rows.length>1?`<tfoot><tr><td></td>${showDist?"<td></td>":""}<td colspan="5">कुल (${rows.length} centres)</td><td class="n">${fmt(seats)}</td><td class="n">${fmt(sum("n"))}</td><td class="n">${fmt(sum("m"))}</td><td class="n">${fmt(sum("f"))}</td><td class="n">${fmt(seats-sum("n"))}</td></tr></tfoot>`:"");
   $("cnote").textContent=`${rows.length} centres`;
+  cwRows=rows; $("cwDl").disabled=!rows.length;
   renderStudents();
+}
+
+// Centre-wise table as Excel: the rows on screen (current tab and filters) plus the total row.
+let cwRows=[];
+function downloadCW(){
+  if (!cwRows.length) return;
+  const head=["Sr No","District","Block","Centre Name","Centre UDISE","NIOS AI Code","Gender","Seats","छात्र","Male","Female","Seats Left"];
+  const rows=cwRows.map((c,i)=>[i+1,c.district,c.block,c.name,c.udise,c.ai||"",c.gender,c.seats,c.n,c.m,c.f,c.seats-c.n]);
+  const t=k=>cwRows.reduce((a,c)=>a+c[k],0), seats=t("seats");
+  rows.push(["","","",`कुल (${cwRows.length} centres)`,"","","",seats,t("n"),t("m"),t("f"),seats-t("n")]);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,sheetOf([head,...rows],0,[7,20,20,44,14,13,9,8,8,8,8,10]),"Centre-wise Count");
+  const d=$("fDistrict").value;
+  XLSX.writeFile(wb,`Centre-wise Count - ${d||"All districts"} - ${cwRows.length} centres.xlsx`.replace(/[\/:*?"<>|]+/g," "));
 }
 
 // Student rows the viewer may see for the current tab and filters.
@@ -633,6 +648,7 @@ async function download(){
   }finally{ btn.disabled=false; }
 }
 $("dlX").addEventListener("click",download);
+$("cwDl").addEventListener("click",downloadCW);
 // Home page list as Excel: the same columns as the table (public data, no login).
 $("hDl").addEventListener("click",function(){
   if (!homeRows.length) return;
