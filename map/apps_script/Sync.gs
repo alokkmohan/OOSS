@@ -165,7 +165,7 @@ function runSync_(o) {
   const ss = SpreadsheetApp.openById(SHEET_ID);
   const centres = centreList_(ss);
 
-  // 1. field students (read-only): Not Studying, no Death, first row per PEN, remark rules
+  // 1. field students (read-only): Not Studying, no Death, first row per PEN, remark rules (not for Willing = Yes)
   const fv = SpreadsheetApp.openById(FIELD_SHEET_ID).getSheetByName(FIELD_TAB).getDataRange().getDisplayValues();
   const fh = fv[0], fc = n => fh.indexOf(n);
   const known = new Set(), seen = new Set(), valid = new Map(), why = new Map(), firstRow = new Map();
@@ -178,7 +178,10 @@ function runSync_(o) {
     if (String(row[fc('Reason')]).trim() === 'Death') { why.set(pen, 'Death'); continue; }
     if (seen.has(pen)) continue;
     seen.add(pen);
-    const ex = remarkExclusion_(row[fc('Remarks')]);
+    // Willing to Resume = Yes always stays (user's rule, 2026-12-01): the student's own wish
+    // outweighs a remark like "studying in another school" / "12th passed".
+    const willing = String(row[fc('Willing to Resume Studies')]).trim() === 'Yes';
+    const ex = willing ? '' : remarkExclusion_(row[fc('Remarks')]);
     if (ex) why.set(pen, ex); else valid.set(pen, row);
   }
 
