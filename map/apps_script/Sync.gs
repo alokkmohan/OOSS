@@ -44,6 +44,9 @@ const CENTRE_COLS = {
   'Centre Course': 'course', 'Centre With Science': 'science', 'Centre Medium': 'medium', 'Centre Gender': 'gender',
   'Centre Type': 'type', 'Centre Seats': 'seats', 'Centre PM Shri': 'pmshri',
 };
+// Centre UDISEs corrected in the Centre List per NIOS notification 50/2026 (old wrong value -> correct one).
+// Students already allotted under the old value move to the corrected centre on the next sync.
+const UDISE_FIX = { '09252300157': '09260300157', '09565077664': '09521700805' };
 const B_OWN = 'Own school is a NIOS centre', B_BLOCK = 'Centre in same block', B_DIST = 'Centre in same district (other block)';
 const B_COURSE = 'Gender OK, but course not offered - verify';
 const B_COURSE_OLD = 'Gender OK, but course (Sec/Sr.Sec) not offered - verify'; // same meaning, older wording
@@ -192,7 +195,7 @@ function runSync_(o) {
     const row = r.slice();
     row[hc('Student PEN')] = pen;
     row[hc('Last UDISE Code')] = padUdise_(row[hc('Last UDISE Code')]);
-    const u = padUdise_(row[hc('Centre UDISE Code')]);
+    const u0 = padUdise_(row[hc('Centre UDISE Code')]), u = UDISE_FIX[u0] || u0;
     row[hc(UDISE_COL)] = u;
     if (row[hc('Admission Basis')] === B_COURSE_OLD) { row[hc('Admission Basis')] = B_COURSE; relabelled++; }
     const c = centres.get(u);
@@ -247,9 +250,11 @@ function runSync_(o) {
   if (!dry) {
     if (want('all') && excluded.length) appendExcluded_(ss, H, excluded);
     CacheService.getScriptCache().removeAll(['idx:final', 'idx:survey', 'idx:dist', 'idx:nios:final', 'idx:nios:survey',
-      'sum:final', 'sum:survey', 'sum:centres', 'centres', 'ai']);
+      'sum:final', 'sum:survey', 'sum:centres', 'sum:dash', 'centres', 'ai']);
     if (want('all') && (excluded.length || added.length || relabelled)) log_(ss, stats); // the log describes All Student Data
   }
+  // rebuild the survey dashboard's counts now, so its first visitor after a sync doesn't wait (~30 s)
+  if (!dry && Date.now() - t0 < 240000) { try { dashStats_(); } catch (e) { /* the dashboard builds it on demand */ } }
   stats.seconds = Math.round((Date.now() - t0) / 1000);
   return stats;
 }

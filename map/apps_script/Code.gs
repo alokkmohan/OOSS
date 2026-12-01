@@ -90,6 +90,7 @@ function authorize() {
 function doGet(e) {
   try {
     if (e && e.parameter && e.parameter.action === 'summary') return json_(summary_());
+    if (e && e.parameter && e.parameter.action === 'dash') return json_(dashStats_());
     return json_({ ok: true, service: 'nios-centre-map' });
   } catch (err) {
     return json_({ ok: false, error: 'Server error: ' + err.message });
@@ -300,6 +301,40 @@ function headerRow_(sh, name) {
   const top = sh.getRange(1, 1, 3, sh.getLastColumn()).getDisplayValues();
   for (let r = 0; r < top.length; r++) if (top[r].indexOf(name) >= 0) return { row: r + 1, headers: top[r] };
   return null;
+}
+
+// GET ?action=dash — public counts only, for the survey dashboard (ooss.dataimpact.in/dashboard):
+// the mapped students (All Student Data) and, among them, Willing to Resume and mode, from the
+// survey row the sync used (first Not Studying row of the PEN). Districts are the student's.
+function dashStats_() {
+  return cached_('sum:dash', function () {
+    const ss = SpreadsheetApp.openById(SHEET_ID), sh = ss.getSheetByName(DATA_TABS.survey);
+    const h = headerRow_(sh, 'Student PEN'), n = sh.getLastRow() - h.row;
+    const mcol = name => sh.getRange(h.row + 1, h.headers.indexOf(name) + 1, n, 1).getDisplayValues();
+    const mp = mcol('Student PEN'), md = mcol('District Name'), distOf = new Map();
+    mp.forEach((p, i) => { const k = String(p[0]).trim(); if (k) distOf.set(k, String(md[i][0]).trim()); });
+
+    const f = SpreadsheetApp.openById(FIELD_SHEET_ID).getSheetByName(FIELD_TAB);
+    const fh = f.getRange(1, 1, 1, f.getLastColumn()).getDisplayValues()[0], fn = f.getLastRow() - 1;
+    const fcol = name => f.getRange(2, fh.indexOf(name) + 1, fn, 1).getDisplayValues();
+    const fp = fcol('Student PEN'), fs = fcol('Current Status'), fw = fcol('Willing to Resume Studies'), fm = fcol('Mode (Regular/NIOS)');
+
+    const out = { ok: true, notStudying: distOf.size, willing: 0, unwilling: 0, modeRegular: 0, modeNios: 0, districts: {} };
+    const dist = d => out.districts[d] || (out.districts[d] = { notStudying: 0, willing: 0 });
+    distOf.forEach(d => { dist(d).notStudying++; });
+    const seen = new Set();
+    fp.forEach((p, i) => {
+      const k = String(p[0]).trim();
+      if (!distOf.has(k) || seen.has(k) || String(fs[i][0]).trim() !== 'Not Studying') return;
+      seen.add(k);
+      const w = String(fw[i][0]).trim(), m = String(fm[i][0]).trim();
+      if (w === 'Yes') {
+        out.willing++; dist(distOf.get(k)).willing++;
+        if (m === 'Regular') out.modeRegular++; else if (m === 'NIOS') out.modeNios++;
+      } else if (w === 'No') out.unwilling++;
+    });
+    return out;
+  });
 }
 
 // Details of every centre, from the Centre-wise Count tab.
