@@ -742,9 +742,35 @@
       }).join('');
     }
 
+    // "Not Studying" = the students actually taken for NIOS centre mapping (map portal,
+    // ooss.dataimpact.in/map): survey status Not Studying, minus Death and the remark
+    // exclusions (studying elsewhere, 12th passed, duplicate entry) and repeat PENs.
+    // One number everywhere on this page, same as the map portal. If the map API is
+    // unreachable the survey count stays as it is.
+    const MAP_API_URL = 'https://script.google.com/macros/s/AKfycbxxOho9vf1BtsKzfV0EtxybtDoOsCK8SMI7k0EgX14ZAas_dKAuRKoL7YjfShu-WN-mAg/exec';
+    async function applyMapCounts(s) {
+      try {
+        const res = await fetch(MAP_API_URL + '?action=summary');
+        const m = await res.json();
+        if (!m.ok || !m.centres || !m.survey) return;
+        const districtOf = new Map(m.centres.map(c => [c[0], c[2]]));
+        const byDistrict = {};
+        let total = 0;
+        Object.entries(m.survey).forEach(([udise, v]) => {
+          const n = (v && v[0]) || 0, d = districtOf.get(udise);
+          total += n;
+          if (d) byDistrict[d] = (byDistrict[d] || 0) + n;
+        });
+        if (!total) return;
+        s.notStudying = total;
+        Object.entries(s.districtBreakdown || {}).forEach(([dist, d]) => { d.notStudying = byDistrict[dist] || 0; });
+      } catch (e) { /* keep the survey count */ }
+    }
+
     (async function init() {
       try {
         const s = await loadSummary();
+        await applyMapCounts(s);
         renderKpis(s);
         renderStatusChart(s);
         renderWillingChart(s);
