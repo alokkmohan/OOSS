@@ -21,6 +21,9 @@ What it counts, per centre, district and state:
    student (name and father's name required, mobile optional).
 4. Choose whether the NIOS admission is done. Later, press "NIOS प्रवेश हो गया" in
    the centre's list to update it. Entries can also be removed.
+5. Answer the two "केंद्र की स्थिति" questions (yes/no): has the centre received
+   its NIOS login ID / password, and does it need training. The answers can be
+   changed later; one row per centre is kept.
 
 Rules the backend enforces:
 
@@ -35,9 +38,12 @@ Rules the backend enforces:
 ## Admin
 
 Admin logs in with the password in the Script Property `MIS_ADMIN_PASSWORD`
-(at least 12 characters; never put it in this repository). Admin sees state,
-district and centre totals, and can download all entries and the centre PIN list
-as Excel.
+(at least 12 characters; never put it in this repository). The admin view is in
+English (state officers use it); the centre side stays in Hindi. Admin sees the
+survey figures, admission totals, centre readiness (NIOS login received /
+training needed), district-wise and centre-wise tables with Sr No, and can
+download the full out-of-school list, the readiness report, the district table
+and the centre PIN list as Excel.
 
 ## Where things live
 
@@ -46,7 +52,7 @@ as Excel.
   deployed as a web app that runs as the owner. Its manifest is
   `apps_script/appsscript.json`.
 - Data: the private spreadsheet "NIOS Admission MIS - Private" (Script Property
-  `MIS_STORE_ID`), tabs `Students`, `Centre PIN` and `Audit Log`. The older
+  `MIS_STORE_ID`), tabs `Students`, `Centre PIN`, `Centre Status` and `Audit Log`. The older
   `Admissions` tab is from the first version and is no longer used.
 - The map spreadsheet is only read (`All Student Data`, `Centre List`).
 

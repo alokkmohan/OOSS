@@ -35,6 +35,9 @@ const MIS_COL = {
 };
 const MIS_PIN_HEADERS = ['District', 'Block', 'Centre UDISE', 'Centre Name', 'NIOS AI Code', 'PIN'];
 const MIS_AUDIT_HEADERS = ['Time', 'Centre UDISE', 'Action', 'Record ID'];
+// One row per centre: has it got its NIOS login ID / password, and does it need training.
+const MIS_STATUS_TAB = 'Centre Status';
+const MIS_STATUS_HEADERS = ['Centre UDISE', 'Centre Name', 'District', 'Block', 'NIOS Login Received', 'Training Needed', 'Updated At'];
 
 // ---------- setup ----------
 
@@ -51,6 +54,7 @@ function setupMisStore() {
   }
   ensureMisSheet_(ss, MIS_ENTRIES_TAB, MIS_ENTRY_HEADERS);
   ensureMisSheet_(ss, MIS_AUDIT_TAB, MIS_AUDIT_HEADERS);
+  ensureMisSheet_(ss, MIS_STATUS_TAB, MIS_STATUS_HEADERS);
   misEnsurePins_(ss);
   return { ok: true, spreadsheetUrl: ss.getUrl() };
 }
@@ -90,6 +94,7 @@ function misHandle_(body) {
     if (action === 'add') return misAdd_(session, body);
     if (action === 'update') return misUpdate_(session, body);
     if (action === 'remove') return misRemove_(session, body);
+    if (action === 'setStatus') return misSetStatus_(session, body);
   } else if (session.role === 'admin') {
     if (action === 'report') return misReport_();
     if (action === 'entries') return { ok: true, entries: misEntryRows_(misStore_()).map(misEntryObject_) };
@@ -129,9 +134,9 @@ function misCentreLogin_(body) {
 
 function misAdminLogin_(body) {
   const password = String(body.password || '');
-  const fail = { ok: false, error: 'Admin password गलत है।' };
+  const fail = { ok: false, error: 'Wrong admin password.' };
   if (!password || password.length > 512) return fail;
-  if (!misCheckLoginRate_('admin')) return { ok: false, error: 'कई बार गलत password डाला गया। 15 मिनट बाद फिर कोशिश करें।' };
+  if (!misCheckLoginRate_('admin')) return { ok: false, error: 'Too many wrong attempts. Please try again after 15 minutes.' };
   const expected = PropertiesService.getScriptProperties().getProperty(MIS_ADMIN_PROPERTY) || '';
   if (expected.length < MIS_ADMIN_MIN_LENGTH || !misSafeEqual_(password, expected)) return fail;
 
@@ -302,7 +307,7 @@ function misCentreHome_(session) {
   const list = misListStudents_().filter(student => student.centre === session.udise)
     .map(student => misPublicStudent_(student, session, added))
     .sort((a, b) => a.name.localeCompare(b.name));
-  return { ok: true, entries: entries, list: list };
+  return { ok: true, entries: entries, list: list, status: misStatusMap_(misStore_()).get(session.udise) || misBlankStatus_() };
 }
 
 function misSearch_(session, body) {
@@ -432,6 +437,50 @@ function misRemove_(session, body) {
   }
 }
 
+// ---------- centre status (NIOS login received / training needed) ----------
+
+function misBlankStatus_() {
+  return { login: '', training: '', updatedAt: '' };
+}
+
+function misStatusMap_(store) {
+  const sheet = ensureMisSheet_(store, MIS_STATUS_TAB, MIS_STATUS_HEADERS);
+  const last = sheet.getLastRow();
+  const map = new Map();
+  if (last > 1) {
+    sheet.getRange(2, 1, last - 1, MIS_STATUS_HEADERS.length).getDisplayValues().forEach(row => {
+      const udise = misCode_(row[0]);
+      if (udise) map.set(udise, { login: row[4], training: row[5], updatedAt: row[6] });
+    });
+  }
+  return map;
+}
+
+function misSetStatus_(session, body) {
+  const yesNo = value => value === 'Yes' || value === 'No' ? value : '';
+  const login = yesNo(body.login);
+  const training = yesNo(body.training);
+  if (!login || !training) return { ok: false, error: 'दोनों सवालों के लिए हाँ या नहीं चुनें।' };
+  const store = misStore_();
+  const sheet = ensureMisSheet_(store, MIS_STATUS_TAB, MIS_STATUS_HEADERS);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी दूसरा काम चल रहा है। कुछ सेकंड बाद फिर कोशिश करें।' };
+  try {
+    const last = sheet.getLastRow();
+    const codes = last > 1 ? sheet.getRange(2, 1, last - 1, 1).getDisplayValues().map(row => misCode_(row[0])) : [];
+    const index = codes.indexOf(session.udise);
+    const updatedAt = new Date().toISOString();
+    const row = [session.udise, session.name, session.district, session.block, login, training, updatedAt];
+    const range = sheet.getRange(index < 0 ? last + 1 : index + 2, 1, 1, row.length);
+    range.setNumberFormat('@');
+    range.setValues([row]);
+    misAuditSafe_(store, session.udise, 'status login ' + login + ' training ' + training, '');
+    return { ok: true, status: { login: login, training: training, updatedAt: updatedAt } };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // ---------- admin report ----------
 
 function misReport_() {
@@ -447,9 +496,14 @@ function misReport_() {
     count[row[MIS_COL.nios] === 'Yes' ? 'nios' : 'pending']++;
     counts.set(udise, count);
   });
-  const centres = pins.map(centre => Object.assign({
-    udise: centre.udise, name: centre.name, district: centre.district, block: centre.block, ai: centre.ai
-  }, counts.get(centre.udise) || blank()));
+  const status = misStatusMap_(store);
+  const centres = pins.map(centre => {
+    const answer = status.get(centre.udise) || misBlankStatus_();
+    return Object.assign({
+      udise: centre.udise, name: centre.name, district: centre.district, block: centre.block, ai: centre.ai,
+      login: answer.login, training: answer.training, statusOn: answer.updatedAt
+    }, counts.get(centre.udise) || blank());
+  });
   return { ok: true, centres: centres };
 }
 

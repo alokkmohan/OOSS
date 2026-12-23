@@ -9,71 +9,123 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Mukta:wght@600;700;800&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <style>
-:root{--paper:#f3f5f4;--sheet:#fff;--ink:#15212a;--muted:#56656c;--rule:#d5dcd9;--field:#f8faf9;--teal:#17656e;--teal-soft:#e2efee;--warn:#a8321e;--warn-soft:#fff1ed;--ok:#2f7a3d;--ok-soft:#e6f3e8;--accent:#e08e0b;--display:"Mukta","Hind",sans-serif;--body:"Hind",system-ui,sans-serif}
+:root{--paper:#eef2f9;--sheet:#fff;--ink:#172033;--muted:#5b6478;--rule:#e2e7f0;--field:#f8fafd;
+  --blue:#257de0;--orange:#f47230;--aqua:#00b894;--yellow:#f2a600;--magenta:#ee7fac;--green:#008a17;--violet:#6a4ce2;--red:#ec4647;
+  --navy:#1e3a8a;--teal:#0f766e;--accent:#f2a600;--ok:#0b7a22;--ok-soft:#e3f5e7;--warn:#b4451c;--warn-soft:#fff0e8;
+  --display:"Mukta","Hind",sans-serif;--body:"Hind",system-ui,sans-serif;
+  --shadow:0 1px 2px rgba(23,32,51,.05),0 6px 20px rgba(23,32,51,.07)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--body)}
+body{margin:0;background:linear-gradient(180deg,#e7edf8 0,var(--paper) 320px);color:var(--ink);font:16px/1.5 var(--body);min-height:100vh}
 [hidden]{display:none!important}
-.wrap{max-width:1120px;margin:auto;padding:20px 16px 48px;display:grid;gap:16px}
-header,.topline,.section-head,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.wrap{max-width:1180px;margin:auto;padding:0 16px 48px;display:grid;gap:18px}
+.topline,.section-head,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 h1,h2,h3,p{margin:0}
 h1,h2,h3{font-family:var(--display)}
-h1{font-size:clamp(1.6rem,4vw,2.3rem);line-height:1.1}
-h1 small{display:block;color:var(--muted);font:500 .95rem var(--body);margin-top:6px}
-h2{font-size:1.22rem}
+
+/* banner */
+.banner{margin:0 -16px;padding:26px 28px 24px;background:linear-gradient(120deg,#1e3a8a 0%,#2563eb 48%,#0d9488 100%);color:#fff;
+  border-radius:0 0 22px 22px;box-shadow:0 10px 30px rgba(30,58,138,.25);position:relative;overflow:hidden}
+.banner::after{content:"";position:absolute;right:-60px;top:-80px;width:280px;height:280px;border-radius:50%;background:rgba(255,255,255,.08)}
+.banner::before{content:"";position:absolute;right:140px;bottom:-110px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.06)}
+.banner h1{font-size:clamp(1.6rem,4vw,2.35rem);line-height:1.1;position:relative}
+.banner p{margin-top:6px;color:rgba(255,255,255,.88);font-weight:500;position:relative}
+.banner .chip{display:inline-block;margin-left:10px;padding:3px 12px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);font:600 .85rem var(--body);vertical-align:middle}
+
+h2{font-size:1.2rem;display:flex;align-items:center;gap:10px}
+h2::before{content:"";width:6px;height:1.1em;border-radius:3px;background:linear-gradient(180deg,var(--blue),var(--aqua));flex:none}
 .muted{color:var(--muted)}
-.card{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:18px;display:grid;gap:12px}
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:20px;display:grid;gap:14px;box-shadow:var(--shadow)}
 .card.topline{display:flex}
-.login{max-width:440px;width:100%;margin:3vh auto;border:2px solid var(--ink)}
+.login{max-width:440px;width:100%;margin:4vh auto 0;border-top:5px solid var(--blue)}
 .field{display:grid;gap:4px}
 .field label,.field legend{font-weight:600}
 fieldset{border:0;margin:0;padding:0}
-input,select{width:100%;font:inherit;padding:10px 12px;border:2px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink)}
+input,select{width:100%;font:inherit;padding:10px 12px;border:2px solid var(--rule);border-radius:10px;background:var(--field);color:var(--ink)}
+input:focus,select:focus{border-color:#93b8f0;background:#fff}
 input[type=radio]{width:auto;margin:0 6px 0 0}
 input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-button{font:600 1rem var(--body);border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
-.primary{background:var(--teal);color:#fff}
-.secondary{background:var(--teal-soft);color:var(--ink)}
-.plain{background:transparent;border:1.5px solid var(--ink);color:var(--ink)}
-.link{background:none;padding:0;color:var(--teal);text-decoration:underline;font-weight:600}
+button{font:600 1rem var(--body);border:0;border-radius:10px;padding:10px 16px;cursor:pointer;transition:transform .08s,box-shadow .15s,filter .15s}
+button:hover{filter:brightness(1.04)}
+button:active{transform:translateY(1px)}
+.primary{background:linear-gradient(120deg,#2563eb,#0d9488);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.25)}
+.secondary{background:#eaf1fd;color:#1e3a8a;border:1px solid #c9daf8}
+.excel{background:#e6f6ea;color:#0b5e1d;border:1px solid #a9dcb5}
+.excel::before{content:"⤓ ";font-weight:700}
+.plain{background:#fff;border:1.5px solid #c3cbd9;color:var(--ink)}
+.link{background:none;padding:0;color:#1d4ed8;text-decoration:underline;font-weight:600;box-shadow:none}
 .small{padding:6px 10px;font-size:.92rem}
 button:disabled{opacity:.55;cursor:wait}
 .msg{min-height:1.4em;color:var(--muted)}
+.msg:empty{min-height:0}
 .msg.err{color:var(--warn);font-weight:600}
 .msg.ok{color:var(--ok);font-weight:600}
-.notice{padding:12px 14px;border-left:4px solid var(--teal);background:var(--teal-soft);border-radius:6px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.stat{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
-.stat span{display:block;color:var(--muted);font-size:.92rem}
-.stat b{font-size:1.8rem;line-height:1.2}
-.stat.ok b{color:var(--ok)}
-.stat.warn b{color:var(--warn)}
+.notice{padding:12px 14px;border-left:4px solid var(--blue);background:#eaf1fd;border-radius:8px}
+
+/* stat tiles: a coloured top bar carries identity; numbers stay in ink */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.stat{--c:var(--blue);position:relative;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,#fff),#fff 70%);
+  border:1px solid color-mix(in srgb,var(--c) 22%,var(--rule));border-top:5px solid var(--c);border-radius:14px;padding:12px 14px 14px;display:grid;gap:2px;align-content:start}
+.stat span{display:block;color:var(--muted);font-size:.9rem;font-weight:500}
+.stat b{font:800 1.85rem/1.15 var(--display);color:var(--ink)}
+.stat small{color:var(--muted);font-size:.85rem}
+.stat.ok{--c:var(--green)} .stat.warn{--c:var(--orange)}
+.c-blue{--c:var(--blue)!important}.c-orange{--c:var(--orange)!important}.c-aqua{--c:var(--aqua)!important}.c-yellow{--c:var(--yellow)!important}
+.c-magenta{--c:var(--magenta)!important}.c-green{--c:var(--green)!important}.c-violet{--c:var(--violet)!important}.c-red{--c:var(--red)!important}
+.meter{height:7px;border-radius:999px;background:color-mix(in srgb,var(--c) 18%,#fff);overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;border-radius:999px;background:var(--c)}
+
 .searchgrid{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}
 .formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .results{display:grid;gap:8px}
-.student{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--rule);border-radius:8px;padding:12px}
+.student{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--rule);border-left:4px solid var(--aqua);border-radius:10px;padding:12px;background:#fff}
 .student b{font-size:1.05rem}
 .student small{display:block;color:var(--muted)}
-.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.85rem;background:var(--teal-soft);margin-left:6px;font-weight:600}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.85rem;background:#e0f5ef;color:#0b6b55;margin-left:6px;font-weight:600}
 .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:600;font-size:.9rem;white-space:nowrap}
 .pill.done{background:var(--ok-soft);color:var(--ok)}
 .pill.pending{background:var(--warn-soft);color:var(--warn)}
-.table-wrap{overflow:auto;border:1px solid var(--rule);border-radius:8px;max-height:560px}
-table{width:100%;border-collapse:collapse;font-size:.94rem}
-th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
-th{background:var(--teal-soft);position:sticky;top:0;white-space:nowrap}
+
+/* tables */
+.table-wrap{overflow:auto;border:1px solid var(--rule);border-radius:12px;max-height:560px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:.94rem;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #edf0f6;vertical-align:top}
+thead th{background:linear-gradient(180deg,#1e3a8a,#1d4ed8);color:#fff;position:sticky;top:0;z-index:1;font-weight:600;border-bottom:0;vertical-align:bottom;line-height:1.25}
+tbody tr:nth-child(even){background:#f6f8fd}
+tbody tr:hover{background:#eaf2ff}
+tbody tr.total td,tbody tr.total th{background:#dfe9fd;font-weight:700;border-top:2px solid #9db8ef;position:sticky;bottom:0}
 td.num,th.num{text-align:right}
+#centreTable th,#centreTable td{padding:8px 7px}
+td.sr,th.sr{width:1%;white-space:nowrap;text-align:right}
+td.sr{color:var(--muted)}
 td small{display:block;color:var(--muted)}
+.mini{height:4px;border-radius:999px;background:#d8f3ec;margin-top:4px;min-width:60px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--aqua);border-radius:999px}
+.zero{color:#9aa3b5}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.q{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:#fafbfe;display:grid;gap:10px}
+.q legend{font-weight:600;padding:0;margin-bottom:8px}
+.choices{display:flex;gap:8px;flex-wrap:wrap}
+.choice{position:relative}
+.choice input{position:absolute;opacity:0;width:1px;height:1px}
+.choice span{display:inline-block;padding:7px 22px;border-radius:999px;border:1.5px solid #c3cbd9;background:#fff;font-weight:600;cursor:pointer}
+.choice input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.choice input:checked+span.yes{background:var(--ok-soft);border-color:var(--green);color:var(--ok)}
+.choice input:checked+span.no{background:var(--warn-soft);border-color:var(--orange);color:var(--warn)}
+#statusCard.unanswered{border-top:5px solid var(--orange)}
+.yn{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.85rem;font-weight:600}
+.yn.yes{background:var(--ok-soft);color:var(--ok)} .yn.no{background:var(--warn-soft);color:var(--warn)} .yn.na{background:#eef0f5;color:#77809a}
 .rowbtns{display:flex;gap:6px;flex-wrap:wrap}
 details summary{cursor:pointer;font:700 1.1rem var(--display)}
 .radio{display:flex;align-items:center;gap:4px;font-weight:500}
 footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font-size:.92rem}
-@media(max-width:700px){.searchgrid,.formgrid{grid-template-columns:1fr}.student{grid-template-columns:1fr}.student button{justify-self:start}}
+@media(max-width:700px){.searchgrid,.formgrid{grid-template-columns:1fr}.student{grid-template-columns:1fr}.student button{justify-self:start}.banner{padding:20px}}
 </style>
 </head>
 <body>
 <main class="wrap">
-  <header>
-    <h1>NIOS प्रवेश MIS<small>सरकारी NIOS केंद्र · उत्तर प्रदेश · कितने छात्र आए, किनका NIOS में प्रवेश हुआ</small></h1>
+  <header class="banner">
+    <h1 id="pageTitle">NIOS प्रवेश MIS</h1>
+    <p id="pageSub">सरकारी NIOS केंद्र · उत्तर प्रदेश · कितने छात्र आए, किनका NIOS में प्रवेश हुआ</p>
   </header>
 
   <!-- Login -->
@@ -89,7 +141,7 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
     </div>
     <button class="primary" id="loginButton" type="button">Login</button>
     <p class="msg" id="loginMessage" role="status" aria-live="polite"></p>
-    <p class="muted" id="loginHelp">PIN आपको NIOS / ज़िला टीम से मिलेगा। <button type="button" class="link" id="loginSwitch">Admin login</button></p>
+    <p class="muted" id="loginHelp"><span id="loginHint">PIN आपको NIOS / ज़िला टीम से मिलेगा।</span> <button type="button" class="link" id="loginSwitch">Admin login</button></p>
   </section>
 
   <!-- Centre -->
@@ -102,6 +154,19 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
 
       <div class="stats" id="centreStats"></div>
       <p class="msg" id="appMessage" role="status" aria-live="polite"></p>
+
+      <section class="card" id="statusCard" aria-labelledby="statusTitle">
+        <div class="section-head"><h2 id="statusTitle">केंद्र की स्थिति</h2><span class="muted" id="statusOn"></span></div>
+        <div class="qgrid">
+          <fieldset class="q"><legend>क्या केंद्र को NIOS का login ID / password मिल गया है?</legend>
+            <div class="choices"><label class="choice"><input type="radio" name="qLogin" value="Yes"><span class="yes">हाँ</span></label><label class="choice"><input type="radio" name="qLogin" value="No"><span class="no">नहीं</span></label></div>
+          </fieldset>
+          <fieldset class="q"><legend>क्या केंद्र को training की ज़रूरत है?</legend>
+            <div class="choices"><label class="choice"><input type="radio" name="qTraining" value="Yes"><span class="yes">हाँ</span></label><label class="choice"><input type="radio" name="qTraining" value="No"><span class="no">नहीं</span></label></div>
+          </fieldset>
+        </div>
+        <div class="actions" style="justify-content:flex-start"><button class="primary" id="statusSave" type="button">Save करें</button><p class="msg" id="statusMessage" role="status" aria-live="polite"></p></div>
+      </section>
 
       <section class="card" aria-labelledby="searchTitle">
         <div><h2 id="searchTitle">छात्र आया है? पहले सूची में खोजें</h2>
@@ -146,7 +211,7 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
             <select id="entryFilter" aria-label="सूची छाँटें" style="width:auto">
               <option value="all">सभी</option><option value="pending">NIOS प्रवेश बाकी</option><option value="done">NIOS प्रवेश हो गया</option>
             </select>
-            <button class="secondary" type="button" id="entriesExcel">Excel डाउनलोड</button>
+            <button class="excel" type="button" id="entriesExcel">Excel डाउनलोड</button>
           </div>
         </div>
         <div class="table-wrap"><table id="entriesTable"></table></div>
@@ -162,41 +227,51 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
     </div>
   </section>
 
-  <!-- Admin -->
-  <section id="adminView" hidden>
+  <!-- Admin (English: viewed by state officers) -->
+  <section id="adminView" hidden lang="en">
     <div class="wrap" style="padding:0">
       <div class="card topline">
-        <div><h2>Admin — पूरे प्रदेश की स्थिति</h2><p class="muted">केंद्रों द्वारा भरी गई जानकारी</p></div>
+        <div><h2>State Overview</h2><p class="muted">Survey status and admission entries made by NIOS centres</p></div>
         <div class="actions">
-          <button class="secondary" type="button" id="adminExcel">सभी छात्र Excel (Out of School सूची)</button>
-          <button class="secondary" type="button" id="pinExcel">केंद्र PIN सूची Excel</button>
+          <button class="excel" type="button" id="adminExcel">All Students Excel (Out of School List)</button>
+          <button class="excel" type="button" id="pinExcel">Centre PIN List Excel</button>
           <button class="plain" type="button" data-logout>Logout</button>
         </div>
       </div>
       <section class="card">
-        <div class="section-head"><h2>सर्वे (Collect) की स्थिति</h2><span class="muted" id="surveyAsOf"></span></div>
+        <div class="section-head"><h2>Survey (Collect) Status</h2><span class="muted" id="surveyAsOf"></span></div>
         <div class="stats" id="surveyStats"></div>
       </section>
       <section class="card">
-        <h2>केंद्रों पर प्रवेश की स्थिति</h2>
+        <h2>Admission Status at Centres</h2>
         <div class="stats" id="adminStats"></div>
+      </section>
+      <section class="card">
+        <div class="section-head"><h2>Centre Readiness: NIOS Login and Training</h2><button class="excel" type="button" id="readyExcel">Readiness Excel</button></div>
+        <div class="stats" id="readyStats"></div>
+        <div class="table-wrap"><table id="readyTable"></table></div>
       </section>
       <p class="msg" id="adminMessage" role="status" aria-live="polite"></p>
       <section class="card">
-        <div class="section-head"><h2>ज़िलेवार — सर्वे और प्रवेश</h2><button class="secondary" type="button" id="districtExcel">ज़िलेवार Excel</button></div>
+        <div class="section-head"><h2>District-wise Survey and Admission</h2><button class="excel" type="button" id="districtExcel">District-wise Excel</button></div>
         <div class="table-wrap"><table id="districtTable"></table></div>
       </section>
       <section class="card">
         <div class="section-head">
-          <h2>केंद्रवार</h2>
-          <input id="centreFilter" placeholder="ज़िला / ब्लॉक / केंद्र / UDISE" aria-label="केंद्र खोजें" style="max-width:320px">
+          <h2>Centre-wise Status</h2>
+          <div class="actions">
+            <select id="centreShow" aria-label="Show centres" style="width:auto">
+              <option value="all">All centres</option><option value="loginNo">NIOS login not received</option><option value="trainYes">Training needed</option><option value="na">Readiness not answered</option><option value="came">Students came</option>
+            </select>
+            <input id="centreFilter" placeholder="Search district / block / centre / UDISE" aria-label="Search centres" style="width:280px">
+          </div>
         </div>
         <div class="table-wrap"><table id="centreTable"></table></div>
       </section>
     </div>
   </section>
 
-  <footer>यह NIOS registration form नहीं है। यहाँ सिर्फ़ यह दर्ज होता है कि कौन-से छात्र केंद्र पर आए और उनका NIOS में प्रवेश हुआ या बाकी है।</footer>
+  <footer id="pageFoot">यह NIOS registration form नहीं है। यहाँ सिर्फ़ यह दर्ज होता है कि कौन-से छात्र केंद्र पर आए और उनका NIOS में प्रवेश हुआ या बाकी है।</footer>
 </main>
 
 <script>
@@ -206,6 +281,22 @@ const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp
 const fmt = v => Number(v || 0).toLocaleString("en-IN");
 const dmy = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v.split("-").reverse().join("-") : (v || "");
 const state = { token:"", role:"", centre:null, entries:[], list:[], results:[], report:[], form:null, admin:false };
+
+// The centre side stays in Hindi; the admin dashboard (state officers) is in English.
+const PAGE = {
+  hi: { title:"NIOS प्रवेश MIS", doc:"NIOS प्रवेश MIS · उत्तर प्रदेश",
+        sub:"सरकारी NIOS केंद्र · उत्तर प्रदेश · कितने छात्र आए, किनका NIOS में प्रवेश हुआ",
+        foot:"यह NIOS registration form नहीं है। यहाँ सिर्फ़ यह दर्ज होता है कि कौन-से छात्र केंद्र पर आए और उनका NIOS में प्रवेश हुआ या बाकी है।" },
+  en: { title:"NIOS Admission MIS", doc:"NIOS Admission MIS · Uttar Pradesh",
+        sub:"State Dashboard · Out of School Children Survey and NIOS Admission · Uttar Pradesh",
+        foot:"This is not an NIOS registration form. It only records which students came to a centre and whether their NIOS admission is done or pending." }
+};
+function setPage(lang){
+  const p = PAGE[lang];
+  document.documentElement.lang = lang; document.title = p.doc;
+  $("pageTitle").innerHTML = esc(p.title) + (lang === "en" ? ` <span class="chip">Admin</span>` : "");
+  $("pageSub").textContent = p.sub; $("pageFoot").textContent = p.foot;
+}
 
 async function api(body){
   let response;
@@ -225,15 +316,17 @@ async function busy(button, fn){ button.disabled = true; try { return await fn()
 // ---------- login ----------
 function setLoginMode(admin){
   state.admin = admin;
-  $("loginTitle").textContent = admin ? "Admin login" : "केंद्र login";
+  $("loginTitle").textContent = admin ? "Admin Login" : "केंद्र login";
   $("userField").hidden = admin;
-  $("passwordLabel").textContent = admin ? "Admin password" : "PIN (6 अंक)";
+  $("passwordLabel").textContent = admin ? "Admin Password" : "PIN (6 अंक)";
   $("password").inputMode = admin ? "text" : "numeric";
+  $("loginHint").textContent = admin ? "For state and district officers." : "PIN आपको NIOS / ज़िला टीम से मिलेगा।";
   $("loginSwitch").textContent = admin ? "केंद्र login" : "Admin login";
   $("password").value = ""; say($("loginMessage"), "");
 }
 function showLogin(text){
   state.token = ""; state.role = "";
+  setPage("hi");
   $("centreView").hidden = true; $("adminView").hidden = true; $("loginView").hidden = false;
   $("password").value = "";
   say($("loginMessage"), text || "", text ? "err" : "");
@@ -241,8 +334,8 @@ function showLogin(text){
 async function signIn(){
   const userId = $("userId").value.trim(), password = $("password").value.trim();
   if (!state.admin && !/^\d{10,11}$/.test(userId)) return say($("loginMessage"), "11 अंकों का UDISE code लिखें।", "err");
-  if (!password) return say($("loginMessage"), state.admin ? "Password लिखें।" : "PIN लिखें।", "err");
-  say($("loginMessage"), "जाँच हो रही है…");
+  if (!password) return say($("loginMessage"), state.admin ? "Enter the password." : "PIN लिखें।", "err");
+  say($("loginMessage"), state.admin ? "Checking…" : "जाँच हो रही है…");
   await busy($("loginButton"), async () => {
     try {
       const r = await api(state.admin ? {action:"adminLogin", password} : {action:"login", userId, password});
@@ -262,13 +355,14 @@ async function logout(){
 // ---------- centre ----------
 async function loadCentre(){
   const c = state.centre;
+  setPage("hi");
   $("centreView").hidden = false;
   $("centreTitle").textContent = c.name;
   $("centreMeta").textContent = `UDISE ${c.udise} · ${c.block}, ${c.district}` + (c.ai ? ` · NIOS AI ${c.ai}` : "");
   say($("appMessage"), "सूची लाई जा रही है…");
   try {
     const r = await api({action:"home", token:state.token});
-    state.entries = r.entries; state.list = r.list;
+    state.entries = r.entries; state.list = r.list; state.status = r.status || {};
     say($("appMessage"), "");
   } catch (e) { say($("appMessage"), e.message, "err"); }
   renderCentre();
@@ -276,10 +370,30 @@ async function loadCentre(){
 function renderCentre(){
   const e = state.entries, done = e.filter(x => x.nios).length, list = e.filter(x => x.type === "List").length;
   $("centreStats").innerHTML = [
-    ["कुल आए छात्र", e.length, ""], ["सूची वाले", list, ""], ["नए", e.length - list, ""],
+    ["कुल आए छात्र", e.length, "c-blue"], ["सूची वाले", list, "c-yellow"], ["नए", e.length - list, "c-magenta"],
     ["NIOS में प्रवेश हो गया", done, "ok"], ["NIOS प्रवेश बाकी", e.length - done, "warn"]
   ].map(([l, v, k]) => `<div class="stat ${k}"><span>${l}</span><b>${fmt(v)}</b></div>`).join("");
-  renderEntries(); renderList();
+  renderEntries(); renderList(); renderStatus();
+}
+function renderStatus(){
+  const st = state.status || {};
+  document.querySelectorAll("input[name=qLogin]").forEach(i => i.checked = i.value === st.login);
+  document.querySelectorAll("input[name=qTraining]").forEach(i => i.checked = i.value === st.training);
+  const answered = st.login && st.training;
+  $("statusCard").classList.toggle("unanswered", !answered);
+  $("statusOn").textContent = answered ? "आखिरी बार भरा: " + new Date(st.updatedAt).toLocaleDateString("en-IN") : "अभी नहीं भरा गया";
+}
+async function saveStatus(){
+  const pick = name => (document.querySelector(`input[name=${name}]:checked`) || {}).value || "";
+  const login = pick("qLogin"), training = pick("qTraining");
+  if (!login || !training) return say($("statusMessage"), "दोनों सवालों के लिए हाँ या नहीं चुनें।", "err");
+  say($("statusMessage"), "Save हो रहा है…");
+  await busy($("statusSave"), async () => {
+    try {
+      const r = await api({action:"setStatus", token:state.token, login, training});
+      state.status = r.status; renderStatus(); say($("statusMessage"), "केंद्र की स्थिति save हो गई।", "ok");
+    } catch (e) { say($("statusMessage"), e.message, "err"); }
+  });
 }
 function studentCard(s, i, group){
   const where = s.own ? "आपके केंद्र की सूची" : `सूची: ${esc(s.listedName)}`;
@@ -394,7 +508,7 @@ async function removeEntry(id){
 
 // ---------- Excel ----------
 function writeExcel(sheets, name){
-  if (!window.XLSX) return alertMsg("Excel की फ़ाइल अभी तैयार नहीं हुई, पेज दोबारा खोलें।");
+  if (!window.XLSX) return alertMsg(state.role === "admin" ? "The Excel tool has not loaded yet. Please reload the page." : "Excel की फ़ाइल अभी तैयार नहीं हुई, पेज दोबारा खोलें।");
   const wb = XLSX.utils.book_new();
   sheets.forEach(([title, rows]) => {
     const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -411,7 +525,7 @@ function centreExcel(){
   writeExcel([["आए हुए छात्र", [ENTRY_HEAD, ...state.entries.map(entryRow)]]], `NIOS MIS - ${c.name} - ${c.udise}.xlsx`);
 }
 
-// ---------- admin ----------
+// ---------- admin (English) ----------
 // Survey figures come from the same public APIs as /dashboard: the collect summary
 // (surveyed, studying) and the map's dash counts (Not Studying = students mapped to
 // a centre, Willing), so every page shows the same Not Studying number.
@@ -421,26 +535,30 @@ async function getJson(url){
   const r = await fetch(url, {referrerPolicy:"no-referrer"});
   if (!r.ok) throw new Error("HTTP " + r.status);
   const body = await r.json();
-  if (!body.ok) throw new Error(body.error || "data नहीं मिला");
+  if (!body.ok) throw new Error(body.error || "no data");
   return body;
 }
 async function loadAdmin(){
+  setPage("en");
   $("adminView").hidden = false;
   state.report = []; state.survey = null; state.dash = null; state.drop = null;
-  say($("adminMessage"), "रिपोर्ट और सर्वे के आँकड़े लाए जा रहे हैं…");
+  say($("adminMessage"), "Loading the report and survey figures…");
   renderAdmin();
   const problems = [];
   await Promise.all([
-    api({action:"report", token:state.token}).then(r => { state.report = r.centres; renderAdmin(); }).catch(e => problems.push("प्रवेश: " + e.message)),
-    api({action:"dropouts", token:state.token}).then(r => { state.drop = r; renderAdmin(); }).catch(e => problems.push("ड्रॉपआउट सूची: " + e.message)),
-    getJson(COLLECT_API).then(r => { state.survey = r.data; renderAdmin(); }).catch(e => problems.push("सर्वे: " + e.message)),
+    api({action:"report", token:state.token}).then(r => { state.report = r.centres; renderAdmin(); }).catch(e => problems.push("Admissions: " + e.message)),
+    api({action:"dropouts", token:state.token}).then(r => { state.drop = r; renderAdmin(); }).catch(e => problems.push("Dropout list: " + e.message)),
+    getJson(COLLECT_API).then(r => { state.survey = r.data; renderAdmin(); }).catch(e => problems.push("Survey: " + e.message)),
     getJson(MAP_DASH_API).then(r => { state.dash = r; renderAdmin(); }).catch(e => problems.push("Map: " + e.message))
   ]);
-  say($("adminMessage"), problems.length ? "कुछ आँकड़े नहीं आए — " + problems.join(" · ") : "", problems.length ? "err" : "");
+  say($("adminMessage"), problems.length ? "Some figures could not be loaded: " + problems.join(" · ") : "", problems.length ? "err" : "");
 }
 function sum(rows, k){ return rows.reduce((a, r) => a + Number(r[k] || 0), 0); }
-const pct = (n, d) => d ? Math.round(n / d * 1000) / 10 + "%" : "";
-const stat = ([l, v, k, sub]) => `<div class="stat ${k || ""}"><span>${l}</span><b>${v}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+const share = (n, d) => d ? Math.round(n / d * 1000) / 10 : 0;
+const pct = (n, d) => d ? share(n, d) + "%" : "";
+// tile: [label, value, colour class, sub-line, meter % (optional)]
+const tile = ([label, value, color, sub, meter]) => `<div class="stat ${color}"><span>${label}</span><b>${value}</b>` +
+  (sub ? `<small>${sub}</small>` : "") + (meter != null ? `<div class="meter" role="img" aria-label="${meter}%"><i style="width:${Math.min(meter, 100)}%"></i></div>` : "") + `</div>`;
 const dkey = s => String(s || "").toUpperCase().replace(/[^A-Z]/g, "");
 function districtRows(){
   const rows = new Map();
@@ -456,50 +574,108 @@ function districtRows(){
   return [...rows.values()].sort((a, b) => b.dropout - a.dropout || a.district.localeCompare(b.district));
 }
 // Order asked for: dropouts → surveyed → survey pending → want to study → centres → admission done / pending.
-const DISTRICT_HEAD = ["ज़िला", "कुल ड्रॉपआउट", "सर्वे हुए", "सर्वे बाकी", "नहीं पढ़ रहे (केंद्र से जुड़े)", "पढ़ना चाहते", "केंद्र", "केंद्र पर आए", "NIOS प्रवेश हो गया", "NIOS प्रवेश बाकी"];
+const DISTRICT_HEAD = ["Sr No", "District", "Total Dropouts", "Surveyed", "Survey Pending", "Not Studying (Mapped to Centres)", "Willing to Study", "Centres", "Came to Centre", "NIOS Admission Done", "NIOS Admission Pending"];
 const DISTRICT_KEYS = ["dropout","collected","surveyPending","notStudying","willing","centres","total","nios","pending"];
 function renderAdmin(){
-  const s = state.survey, d = state.dash, dash = "…";
-  $("surveyAsOf").textContent = s && s.generatedAt ? "आँकड़े: " + new Date(s.generatedAt).toLocaleString("en-IN") : "";
+  const s = state.survey, d = state.dash, wait = "…";
+  $("surveyAsOf").textContent = s && s.generatedAt ? "Data as of " + new Date(s.generatedAt).toLocaleString("en-IN") : "";
   $("surveyStats").innerHTML = [
-    ["कुल ड्रॉपआउट", s ? fmt(s.targetTotal) : dash, ""],
-    ["सर्वे हुए", s ? fmt(s.collected) : dash, "", s ? pct(s.collected, s.targetTotal) + " ड्रॉपआउट का" : ""],
-    ["सर्वे बाकी", s ? fmt(Math.max(s.targetTotal - s.collected, 0)) : dash, "warn"],
-    ["पढ़ रहे", s ? fmt(s.studying) : dash, "ok"],
-    ["नहीं पढ़ रहे (केंद्र से जुड़े)", d ? fmt(d.notStudying) : dash, "warn"],
-    ["पढ़ना चाहते", d ? fmt(d.willing) : dash, "", d ? pct(d.willing, d.notStudying) + " नहीं पढ़ रहे का" : ""]
-  ].map(stat).join("");
-  const r = state.report, active = r.filter(c => c.total > 0).length, came = sum(r, "total");
+    ["Total Dropouts", s ? fmt(s.targetTotal) : wait, "c-blue"],
+    ["Surveyed", s ? fmt(s.collected) : wait, "c-aqua", s ? pct(s.collected, s.targetTotal) + " of dropouts" : "", s ? share(s.collected, s.targetTotal) : null],
+    ["Survey Pending", s ? fmt(Math.max(s.targetTotal - s.collected, 0)) : wait, "c-orange"],
+    ["Studying", s ? fmt(s.studying) : wait, "c-green"],
+    ["Not Studying (Mapped to Centres)", d ? fmt(d.notStudying) : wait, "c-red"],
+    ["Willing to Study", d ? fmt(d.willing) : wait, "c-violet", d ? pct(d.willing, d.notStudying) + " of not studying" : "", d ? share(d.willing, d.notStudying) : null]
+  ].map(tile).join("");
+  const r = state.report, active = r.filter(c => c.total > 0).length, came = sum(r, "total"), done = sum(r, "nios");
   $("adminStats").innerHTML = [
-    ["केंद्र जिन्होंने entry की", `${fmt(active)} / ${fmt(r.length)}`, ""], ["केंद्र पर आए छात्र", fmt(came), ""],
-    ["सूची वाले", fmt(sum(r, "list")), ""], ["नए", fmt(sum(r, "fresh")), ""],
-    ["NIOS में प्रवेश हो गया", fmt(sum(r, "nios")), "ok", came ? pct(sum(r, "nios"), came) + " आए छात्रों का" : ""],
-    ["NIOS प्रवेश बाकी", fmt(sum(r, "pending")), "warn"]
-  ].map(stat).join("");
-  const rows = districtRows(), total = {district:"कुल"}; DISTRICT_KEYS.forEach(k => total[k] = sum(rows, k));
-  const tr = (x, bold) => `<tr>${bold ? `<th>${esc(x.district)}</th>` : `<td>${esc(x.district)}</td>`}${DISTRICT_KEYS.map(k => `<td class="num">${bold ? "<b>" + fmt(x[k]) + "</b>" : fmt(x[k])}</td>`).join("")}</tr>`;
-  $("districtTable").innerHTML = `<thead><tr>${DISTRICT_HEAD.map((h, i) => `<th${i ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>` +
-    rows.map(x => tr(x)).join("") + (rows.length ? tr(total, true) : "") + `</tbody>`;
+    ["Centres with Entries", `${fmt(active)} / ${fmt(r.length)}`, "c-blue", r.length ? pct(active, r.length) + " of centres" : "", r.length ? share(active, r.length) : null],
+    ["Students Came to Centres", fmt(came), "c-aqua"],
+    ["From List", fmt(sum(r, "list")), "c-yellow"],
+    ["New Students", fmt(sum(r, "fresh")), "c-magenta"],
+    ["NIOS Admission Done", fmt(done), "c-green", came ? pct(done, came) + " of students who came" : "", came ? share(done, came) : null],
+    ["NIOS Admission Pending", fmt(sum(r, "pending")), "c-orange"]
+  ].map(tile).join("");
+  renderReadiness();
+  const rows = districtRows(), total = {district:"Total"}; DISTRICT_KEYS.forEach(k => total[k] = sum(rows, k));
+  const cell = (x, k) => {
+    const v = x[k], shown = v ? fmt(v) : `<span class="zero">0</span>`;
+    if (k === "collected" && x.dropout) return `<td class="num">${shown}<div class="mini" title="${pct(v, x.dropout)} surveyed"><i style="width:${Math.min(share(v, x.dropout), 100)}%"></i></div></td>`;
+    return `<td class="num">${shown}</td>`;
+  };
+  const tr = (x, sr) => sr
+    ? `<tr><td class="sr">${sr}</td><td>${esc(x.district)}</td>${DISTRICT_KEYS.map(k => cell(x, k)).join("")}</tr>`
+    : `<tr class="total"><td class="sr"></td><td>${esc(x.district)}</td>${DISTRICT_KEYS.map(k => `<td class="num">${fmt(x[k])}</td>`).join("")}</tr>`;
+  $("districtTable").innerHTML = `<thead><tr>${DISTRICT_HEAD.map((h, i) => `<th${i === 0 ? ' class="sr"' : i > 1 ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((x, i) => tr(x, i + 1)).join("") + (rows.length ? tr(total, 0) : "") + `</tbody>`;
   renderCentres();
+}
+// Readiness = the two yes/no answers each centre gives in its own login.
+const READY_HEAD = ["Sr No", "District", "Centres", "Responded", "NIOS Login Received", "NIOS Login Not Received", "Training Needed", "Training Not Needed", "Not Answered"];
+const READY_KEYS = ["centres","responded","loginYes","loginNo","trainYes","trainNo","notAnswered"];
+function readyCount(list){
+  const c = {centres:list.length, responded:0, loginYes:0, loginNo:0, trainYes:0, trainNo:0, notAnswered:0};
+  list.forEach(x => {
+    if (x.login || x.training) c.responded++; else c.notAnswered++;
+    if (x.login === "Yes") c.loginYes++; if (x.login === "No") c.loginNo++;
+    if (x.training === "Yes") c.trainYes++; if (x.training === "No") c.trainNo++;
+  });
+  return c;
+}
+function readyRows(){
+  const by = new Map();
+  state.report.forEach(c => { if (!by.has(c.district)) by.set(c.district, []); by.get(c.district).push(c); });
+  return [...by.entries()].map(([district, list]) => Object.assign({district}, readyCount(list)))
+    .sort((a, b) => a.district.localeCompare(b.district));
+}
+function renderReadiness(){
+  const t = readyCount(state.report), n = t.centres, has = n > 0, wait = "…";
+  $("readyStats").innerHTML = [
+    ["Centres Responded", has ? `${fmt(t.responded)} / ${fmt(n)}` : wait, "c-blue", has ? pct(t.responded, n) + " of centres" : "", has ? share(t.responded, n) : null],
+    ["NIOS Login Received", has ? fmt(t.loginYes) : wait, "c-green"],
+    ["NIOS Login Not Received", has ? fmt(t.loginNo) : wait, "c-red"],
+    ["Training Needed", has ? fmt(t.trainYes) : wait, "c-violet"],
+    ["Training Not Needed", has ? fmt(t.trainNo) : wait, "c-aqua"],
+    ["Not Answered Yet", has ? fmt(t.notAnswered) : wait, "c-orange"]
+  ].map(tile).join("");
+  const rows = readyRows(), n0 = v => v ? fmt(v) : `<span class="zero">0</span>`;
+  $("readyTable").innerHTML = `<thead><tr>${READY_HEAD.map((h, i) => `<th${i === 0 ? ' class="sr"' : i > 1 ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((x, i) => `<tr><td class="sr">${i + 1}</td><td>${esc(x.district)}</td>${READY_KEYS.map(k => `<td class="num">${n0(x[k])}</td>`).join("")}</tr>`).join("") +
+    (rows.length ? `<tr class="total"><td class="sr"></td><td>Total</td>${READY_KEYS.map(k => `<td class="num">${fmt(t[k])}</td>`).join("")}</tr>` : "") + `</tbody>`;
+}
+function readyExcel(){
+  const rows = readyRows(), t = readyCount(state.report);
+  const centres = [...state.report].sort((a, b) => a.district.localeCompare(b.district) || a.block.localeCompare(b.block) || a.name.localeCompare(b.name));
+  writeExcel([
+    ["District-wise Readiness", [READY_HEAD, ...rows.map((x, i) => [i + 1, x.district, ...READY_KEYS.map(k => x[k])]), ["", "Total", ...READY_KEYS.map(k => t[k])]]],
+    ["Centre-wise Readiness", [["Sr No","District","Block","Centre","UDISE","NIOS AI","NIOS Login Received","Training Needed","Answered On"],
+      ...centres.map((c, i) => [i + 1, c.district, c.block, c.name, c.udise, c.ai, c.login || "Not answered", c.training || "Not answered", c.statusOn ? dmy(c.statusOn.slice(0, 10)) : ""])]]
+  ], `NIOS - Centre Readiness (Login and Training) - ${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 function districtExcel(){
   const rows = districtRows();
-  writeExcel([["ज़िलेवार", [DISTRICT_HEAD, ...rows.map(x => [x.district, ...DISTRICT_KEYS.map(k => x[k])]), ["कुल", ...DISTRICT_KEYS.map(k => sum(rows, k))]]]],
-    `NIOS - ज़िलेवार सर्वे और प्रवेश - ${new Date().toISOString().slice(0, 10)}.xlsx`);
+  writeExcel([["District-wise", [DISTRICT_HEAD, ...rows.map((x, i) => [i + 1, x.district, ...DISTRICT_KEYS.map(k => x[k])]), ["", "Total", ...DISTRICT_KEYS.map(k => sum(rows, k))]]]],
+    `NIOS - District-wise Survey and Admission - ${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
+const CENTRE_HEAD = ["Sr No", "District", "Block", "Centre", "UDISE", "NIOS AI", "NIOS Login Received", "Training Needed", "Students Came", "From List", "New", "NIOS Admission Done", "NIOS Admission Pending"];
+const centreRow = (c, i) => [i + 1, c.district, c.block, c.name, c.udise, c.ai, c.login || "Not answered", c.training || "Not answered", c.total, c.list, c.fresh, c.nios, c.pending];
+const yn = v => v === "Yes" ? `<span class="yn yes">Yes</span>` : v === "No" ? `<span class="yn no">No</span>` : `<span class="yn na">No reply</span>`;
+const SHOW = { all: () => true, loginNo: c => c.login === "No", trainYes: c => c.training === "Yes", na: c => !c.login && !c.training, came: c => c.total > 0 };
 function renderCentres(){
   const q = $("centreFilter").value.trim().toLowerCase();
-  const rows = state.report.filter(c => !q || [c.district, c.block, c.name, c.udise].some(v => String(v || "").toLowerCase().includes(q)))
+  const rows = state.report.filter(SHOW[$("centreShow").value] || SHOW.all)
+    .filter(c => !q || [c.district, c.block, c.name, c.udise].some(v => String(v || "").toLowerCase().includes(q)))
     .sort((a, b) => b.total - a.total || a.district.localeCompare(b.district) || a.name.localeCompare(b.name));
-  $("centreTable").innerHTML = `<thead><tr><th>ज़िला</th><th>ब्लॉक</th><th>केंद्र</th><th>UDISE</th><th class="num">कुल आए</th><th class="num">सूची वाले</th><th class="num">नए</th><th class="num">NIOS हो गया</th><th class="num">बाकी</th></tr></thead><tbody>` +
-    (rows.length ? rows.map(c => `<tr><td>${esc(c.district)}</td><td>${esc(c.block)}</td><td>${esc(c.name)}</td><td>${esc(c.udise)}</td>${["total","list","fresh","nios","pending"].map(k => `<td class="num">${fmt(c[k])}</td>`).join("")}</tr>`).join("")
-      : `<tr><td colspan="9">कोई केंद्र नहीं मिला।</td></tr>`) + `</tbody>`;
+  const n = v => v ? fmt(v) : `<span class="zero">0</span>`;
+  $("centreTable").innerHTML = `<thead><tr><th class="sr">Sr No</th><th>District</th><th>Block</th><th>Centre</th><th>UDISE</th><th>NIOS Login</th><th>Training Needed</th><th class="num">Students Came</th><th class="num">From List</th><th class="num">New</th><th class="num">NIOS Done</th><th class="num">NIOS Pending</th></tr></thead><tbody>` +
+    (rows.length ? rows.map((c, i) => `<tr><td class="sr">${i + 1}</td><td>${esc(c.district)}</td><td>${esc(c.block)}</td><td>${esc(c.name)}</td><td>${esc(c.udise)}</td><td>${yn(c.login)}</td><td>${yn(c.training)}</td>${["total","list","fresh","nios","pending"].map(k => `<td class="num">${n(c[k])}</td>`).join("")}</tr>`).join("")
+      : `<tr><td colspan="12">No centre found.</td></tr>`) + `</tbody>`;
 }
-// "सभी छात्र" = the map sheet's "Out of Schools student" tab, with each student's
+// "All Students" = the map sheet's "Out of Schools student" tab, with each student's
 // admission status from the MIS added at the end. New students (not in that list)
 // go to their own sheet.
 async function adminExcel(button){
-  say($("adminMessage"), "सभी छात्रों की सूची तैयार हो रही है (लगभग 40,000 छात्र) — 20-40 सेकंड लग सकते हैं…");
+  say($("adminMessage"), "Preparing the list of all students (about 40,000). This can take 20 to 40 seconds…");
   await busy(button, async () => {
     try {
       const [all, entriesResult] = await Promise.all([
@@ -509,24 +685,23 @@ async function adminExcel(button){
       const entries = entriesResult.entries, byPen = new Map();
       entries.forEach(x => { if (x.pen) byPen.set(String(x.pen).trim(), x); });
       const penCol = all.headers.indexOf("Student PEN");
-      const head = [...all.headers, "केंद्र पर आया", "किस केंद्र पर आया", "केंद्र UDISE", "आया (तिथि)", "NIOS प्रवेश", "NIOS प्रवेश तिथि", "Enrolment / Reference"];
+      const head = ["Sr No", ...all.headers, "Came to Centre", "Centre Came To", "Centre UDISE", "Came On", "NIOS Admission", "NIOS Admission Date", "Enrolment / Reference"];
       let came = 0, done = 0;
-      const rows = all.rows.map(r => {
+      const rows = all.rows.map((r, i) => {
         const x = byPen.get(String(r[penCol] || "").trim());
-        if (!x) return [...r, "नहीं", "", "", "", "", "", ""];
+        if (!x) return [i + 1, ...r, "No", "", "", "", "", "", ""];
         came++; if (x.nios) done++;
-        return [...r, "हाँ", x.centreName, x.udise, dmy(x.addedOn), x.nios ? "हो गया" : "बाकी", dmy(x.niosOn), x.enrolment];
+        return [i + 1, ...r, "Yes", x.centreName, x.udise, dmy(x.addedOn), x.nios ? "Done" : "Pending", dmy(x.niosOn), x.enrolment];
       });
       const fresh = entries.filter(x => x.type !== "List")
         .sort((a, b) => a.district.localeCompare(b.district) || a.centreName.localeCompare(b.centreName))
-        .map((x, i) => [i + 1, x.district, x.block, x.centreName, x.udise, x.name, x.father, x.mobile, dmy(x.addedOn), x.nios ? "हो गया" : "बाकी", dmy(x.niosOn), x.enrolment]);
-      const crow = c => [c.district, c.block, c.name, c.udise, c.ai, c.total, c.list, c.fresh, c.nios, c.pending];
+        .map((x, i) => [i + 1, x.district, x.block, x.centreName, x.udise, x.name, x.father, x.mobile, dmy(x.addedOn), x.nios ? "Done" : "Pending", dmy(x.niosOn), x.enrolment]);
       writeExcel([
-        ["सभी छात्र", [head, ...rows]],
-        ["नए छात्र (सूची से बाहर)", [["क्रम","ज़िला","ब्लॉक","केंद्र","केंद्र UDISE","छात्र का नाम","पिता का नाम","Mobile","आया (तिथि)","NIOS प्रवेश","NIOS प्रवेश तिथि","Enrolment / Reference"], ...fresh]],
-        ["केंद्रवार", [["ज़िला","ब्लॉक","केंद्र","UDISE","NIOS AI","कुल आए","सूची वाले","नए","NIOS हो गया","बाकी"], ...state.report.map(crow)]]
-      ], `Out of School Students - ${rows.length} - प्रवेश स्थिति सहित.xlsx`);
-      say($("adminMessage"), `Excel बन गया: ${fmt(rows.length)} छात्र (इनमें ${fmt(came)} केंद्र पर आए, ${fmt(done)} का NIOS प्रवेश हुआ) और ${fmt(fresh.length)} नए छात्र।`, "ok");
+        ["All Students", [head, ...rows]],
+        ["New Students (Not in List)", [["Sr No","District","Block","Centre","Centre UDISE","Student Name","Father's Name","Mobile","Came On","NIOS Admission","NIOS Admission Date","Enrolment / Reference"], ...fresh]],
+        ["Centre-wise", [CENTRE_HEAD, ...state.report.map(centreRow)]]
+      ], `Out of School Students - ${rows.length} - with Admission Status.xlsx`);
+      say($("adminMessage"), `Excel ready: ${fmt(rows.length)} students (${fmt(came)} came to a centre, ${fmt(done)} NIOS admission done) and ${fmt(fresh.length)} new students.`, "ok");
     } catch (e) { say($("adminMessage"), e.message, "err"); }
   });
 }
@@ -535,9 +710,9 @@ async function pinExcel(button){
     try {
       const pins = (await api({action:"pins", token:state.token})).pins
         .sort((a, b) => a.district.localeCompare(b.district) || a.block.localeCompare(b.block) || a.name.localeCompare(b.name));
-      writeExcel([["केंद्र PIN", [["ज़िला","ब्लॉक","केंद्र UDISE (User ID)","केंद्र","NIOS AI","PIN"], ...pins.map(p => [p.district, p.block, p.udise, p.name, p.ai, p.pin])]]],
-        `NIOS MIS - केंद्र PIN - ${pins.length}.xlsx`);
-      say($("adminMessage"), "PIN सूची गोपनीय है, सिर्फ़ उसी केंद्र को उसका PIN भेजें।", "ok");
+      writeExcel([["Centre PIN", [["Sr No","District","Block","Centre UDISE (User ID)","Centre","NIOS AI","PIN"], ...pins.map((p, i) => [i + 1, p.district, p.block, p.udise, p.name, p.ai, p.pin])]]],
+        `NIOS MIS - Centre PIN - ${pins.length}.xlsx`);
+      say($("adminMessage"), "The PIN list is confidential. Send each centre only its own PIN.", "ok");
     } catch (e) { say($("adminMessage"), e.message, "err"); }
   });
 }
@@ -560,6 +735,9 @@ $("centreFilter").addEventListener("input", renderCentres);
 $("adminExcel").addEventListener("click", e => adminExcel(e.currentTarget));
 $("pinExcel").addEventListener("click", e => pinExcel(e.currentTarget));
 $("districtExcel").addEventListener("click", districtExcel);
+$("readyExcel").addEventListener("click", readyExcel);
+$("centreShow").addEventListener("change", renderCentres);
+$("statusSave").addEventListener("click", saveStatus);
 document.addEventListener("click", e => {
   const add = e.target.closest("[data-add]"), done = e.target.closest("[data-done]"), edit = e.target.closest("[data-edit]"), rm = e.target.closest("[data-remove]");
   if (add) { const [g, i] = add.dataset.add.split(":"); openForm({mode:"list", student:(g === "r" ? state.results : state.list)[Number(i)]}); }

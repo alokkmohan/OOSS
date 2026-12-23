@@ -288,3 +288,25 @@ test("mobile helper accepts real numbers only", () => {
   assert.equal(context.misMobile_("5876543210"), "");
   assert.equal(context.misMobile_("8888888888"), "");
 });
+
+test("centre status: NIOS login received and training needed are saved once per centre and shown to admin", () => {
+  const { context, spreadsheets } = makeContext({ adminPassword: "a-long-admin-password" });
+  const one = login(context, spreadsheets, "09150207401");
+  assert.deepEqual(call(context, { action: "home", token: one }).status, { login: "", training: "", updatedAt: "" });
+  assert.equal(call(context, { action: "setStatus", token: one, login: "Yes" }).ok, false, "both answers are required");
+  assert.equal(call(context, { action: "setStatus", token: one, login: "Maybe", training: "No" }).ok, false);
+  assert.equal(call(context, { action: "setStatus", token: one, login: "No", training: "Yes" }).ok, true);
+  const changed = call(context, { action: "setStatus", token: one, login: "Yes", training: "Yes" });
+  assert.equal(changed.status.login, "Yes");
+  const rows = spreadsheets.store.sheets["Centre Status"].rows;
+  assert.equal(rows.length, 2, "one row per centre, updated in place");
+  assert.deepEqual(rows[1].slice(0, 6), ["09150207401", "Centre One", "AGRA", rows[1][3], "Yes", "Yes"]);
+  assert.equal(call(context, { action: "home", token: one }).status.training, "Yes");
+
+  const admin = call(context, { action: "adminLogin", password: "a-long-admin-password" });
+  assert.equal(call(context, { action: "setStatus", token: admin.token, login: "Yes", training: "No" }).ok, false, "admin cannot answer for a centre");
+  const report = call(context, { action: "report", token: admin.token }).centres;
+  const c1 = report.find(c => c.udise === "09150207401"), c2 = report.find(c => c.udise === "09150207402");
+  assert.equal(c1.login, "Yes"); assert.equal(c1.training, "Yes"); assert.ok(c1.statusOn);
+  assert.equal(c2.login, ""); assert.equal(c2.training, "");
+});
