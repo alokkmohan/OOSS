@@ -1,19 +1,38 @@
+// NIOS Admission MIS backend (separate Apps Script project "NIOS Admission MIS").
+// Purpose: a centre records the students who come to it, and whether each one's
+// NIOS admission is done or still pending. It is NOT a NIOS registration form.
+// The map spreadsheet is only read; all MIS data lives in its own private sheet.
+
 const MIS_SOURCE_SHEET_ID = '1_O6YJji1mC3-8n4uhz1IBZnY-4CDXDPM8jBt-tgRcMI';
-const MIS_SOURCE_TAB = 'All Student Data';
-const MIS_CENTRES_TAB = 'Centre-wise Count';
+const MIS_STUDENTS_TAB = 'All Student Data';
+const MIS_CENTRES_TAB = 'Centre List';
 const MIS_STORE_PROPERTY = 'MIS_STORE_ID';
 const MIS_ADMIN_PROPERTY = 'MIS_ADMIN_PASSWORD';
+const MIS_ADMIN_MIN_LENGTH = 12;
 const MIS_SESSION_SECONDS = 21600;
-const MIS_LOGIN_LIMIT = 12;
+const MIS_LOGIN_LIMIT = 10;
 const MIS_LOGIN_WINDOW_SECONDS = 900;
-const MIS_ADMISSION_HEADERS = [
-  'Record ID', 'Centre UDISE', 'Record Type', 'Student PEN', 'Student Name',
-  'Father Name', 'Mother Name', 'Last School Name', 'Last UDISE Code',
-  'Admission Class', 'Mobile No', 'Aadhaar Last 4', 'Aadhaar Verified',
-  'Admission Date', 'NIOS Uploaded', 'NIOS Upload Date', 'NIOS Reference',
-  'Created At', 'Updated At'
+const MIS_SEARCH_LIMIT = 25;
+const MIS_TZ = 'Asia/Kolkata';
+
+const MIS_ENTRIES_TAB = 'Students';
+const MIS_PINS_TAB = 'Centre PIN';
+const MIS_AUDIT_TAB = 'Audit Log';
+const MIS_ENTRY_HEADERS = [
+  'Record ID', 'Centre UDISE', 'Centre Name', 'District', 'Block', 'Type',
+  'Student PEN', 'Student Name', 'Father Name', 'Mobile No',
+  'Listed Centre UDISE', 'Listed Centre Name', 'NIOS Admission', 'NIOS Enrolment No',
+  'Added On', 'NIOS Admission On', 'Updated At'
 ];
+const MIS_COL = {
+  id: 0, udise: 1, centreName: 2, district: 3, block: 4, type: 5, pen: 6, name: 7,
+  father: 8, mobile: 9, listedUdise: 10, listedName: 11, nios: 12, enrolment: 13,
+  addedOn: 14, niosOn: 15, updatedAt: 16
+};
+const MIS_PIN_HEADERS = ['District', 'Block', 'Centre UDISE', 'Centre Name', 'NIOS AI Code', 'PIN'];
 const MIS_AUDIT_HEADERS = ['Time', 'Centre UDISE', 'Action', 'Record ID'];
+
+// ---------- setup ----------
 
 function setupMisStore() {
   const properties = PropertiesService.getScriptProperties();
@@ -25,13 +44,14 @@ function setupMisStore() {
     ss = SpreadsheetApp.create('NIOS Admission MIS - Private');
     id = ss.getId();
     properties.setProperty(MIS_STORE_PROPERTY, id);
-    const firstSheet = ss.getSheets()[0];
-    if (firstSheet && firstSheet.getLastRow() === 0) firstSheet.setName('Admissions');
   }
-  ensureMisSheet_(ss, 'Admissions', MIS_ADMISSION_HEADERS);
-  ensureMisSheet_(ss, 'Audit Log', MIS_AUDIT_HEADERS);
+  ensureMisSheet_(ss, MIS_ENTRIES_TAB, MIS_ENTRY_HEADERS);
+  ensureMisSheet_(ss, MIS_AUDIT_TAB, MIS_AUDIT_HEADERS);
+  misEnsurePins_(ss);
   return { ok: true, spreadsheetUrl: ss.getUrl() };
 }
+
+// ---------- web app ----------
 
 function doGet() {
   return misJson_({ ok: false, error: 'Use the MIS application.' });
@@ -40,69 +60,78 @@ function doGet() {
 function doPost(e) {
   try {
     const body = JSON.parse(e && e.postData && e.postData.contents || '{}');
-    if (body.action === 'login') return misJson_(misCentreLogin_(body));
-    if (body.action === 'adminLogin') return misJson_(misAdminLogin_(body));
-    if (body.action === 'logout') {
-      const token = String(body.token || '');
-      if (/^[a-f0-9]{64}$/.test(token)) CacheService.getScriptCache().remove('mis:session:' + token);
-      return misJson_({ ok: true });
-    }
-
-    const session = misSession_(body.token);
-    if (!session) return misJson_({ ok: false, error: 'Session expired. Please sign in again.' });
-
-    if (body.action === 'students' && session.role === 'centre') {
-      return misJson_({ ok: true, students: misMappedStudents_(session.udise) });
-    }
-    if (body.action === 'admissions' && session.role === 'centre') {
-      return misJson_({ ok: true, admissions: misCentreAdmissions_(session.udise) });
-    }
-    if (body.action === 'saveAdmission' && session.role === 'centre') {
-      return misJson_(misSaveAdmission_(session.udise, body.record || {}));
-    }
-    if (body.action === 'report' && session.role === 'admin') {
-      return misJson_({ ok: true, centres: misReport_() });
-    }
-    return misJson_({ ok: false, error: 'This action is not available for this account.' });
+    return misJson_(misHandle_(body));
   } catch (error) {
     console.error(error && error.stack ? error.stack : String(error));
-    return misJson_({ ok: false, error: 'The request could not be completed. Please try again or contact the MIS administrator.' });
+    return misJson_({ ok: false, error: 'Server पर काम पूरा नहीं हो सका। थोड़ी देर बाद फिर कोशिश करें।' });
   }
 }
 
+function misHandle_(body) {
+  const action = String(body.action || '');
+  if (action === 'login') return misCentreLogin_(body);
+  if (action === 'adminLogin') return misAdminLogin_(body);
+  if (action === 'logout') {
+    const token = String(body.token || '');
+    if (/^[a-f0-9]{64}$/.test(token)) CacheService.getScriptCache().remove('mis:session:' + token);
+    return { ok: true };
+  }
+
+  const session = misSession_(body.token);
+  if (!session) return { ok: false, expired: true, error: 'Session खत्म हो गया है। कृपया दोबारा login करें।' };
+
+  if (session.role === 'centre') {
+    if (action === 'home') return misCentreHome_(session);
+    if (action === 'search') return misSearch_(session, body);
+    if (action === 'add') return misAdd_(session, body);
+    if (action === 'update') return misUpdate_(session, body);
+    if (action === 'remove') return misRemove_(session, body);
+  } else if (session.role === 'admin') {
+    if (action === 'report') return misReport_();
+    if (action === 'entries') return { ok: true, entries: misEntryRows_(misStore_()).map(misEntryObject_) };
+    if (action === 'pins') return { ok: true, pins: misPinList_(misStore_()) };
+  }
+  return { ok: false, error: 'यह काम इस login से नहीं हो सकता।' };
+}
+
+// ---------- login ----------
+
 function misCentreLogin_(body) {
-  const udise = misCode_(body.userId);
-  const password = String(body.password || '');
-  if (!/^\d{11}$/.test(udise) || misCode_(password.replace(/\s/g, '')) !== udise) {
-    return { ok: false, error: 'User ID or password is incorrect, or sign-in is temporarily unavailable.' };
+  const udise = misCode_(String(body.userId || '').replace(/\s/g, ''));
+  const pin = String(body.password || '').replace(/\s/g, '');
+  const fail = { ok: false, error: 'UDISE code या PIN गलत है।' };
+  if (!/^\d{11}$/.test(udise) || !/^\d{6}$/.test(pin)) return fail;
+  if (!misCheckLoginRate_('centre:' + udise)) {
+    return { ok: false, error: 'कई बार गलत PIN डाला गया। 15 मिनट बाद फिर कोशिश करें।' };
   }
 
-  const centre = misCentreInfo_(udise);
+  const store = misStore_();
+  let centre = misPinMap_(store).get(udise);
   if (!centre) {
-    return { ok: false, error: 'User ID or password is incorrect, or sign-in is temporarily unavailable.' };
+    misEnsurePins_(store);
+    centre = misPinMap_(store).get(udise);
   }
+  if (!centre || !misSafeEqual_(pin, centre.pin)) return fail;
 
+  misClearLoginRate_('centre:' + udise);
+  const info = { udise: udise, name: centre.name, district: centre.district, block: centre.block, ai: centre.ai };
   const token = misNewToken_();
   CacheService.getScriptCache().put('mis:session:' + token,
-    JSON.stringify({ role: 'centre', udise: udise, centreName: centre.name }),
-    MIS_SESSION_SECONDS);
-  return { ok: true, token: token, role: 'centre', centreName: centre.name, udise: udise };
+    JSON.stringify(Object.assign({ role: 'centre' }, info)), MIS_SESSION_SECONDS);
+  return { ok: true, token: token, role: 'centre', centre: info };
 }
 
 function misAdminLogin_(body) {
   const password = String(body.password || '');
-  if (!password || password.length > 512 || !misCheckLoginRate_('admin')) {
-    return { ok: false, error: 'Admin password is incorrect, or sign-in is temporarily unavailable.' };
-  }
+  const fail = { ok: false, error: 'Admin password गलत है।' };
+  if (!password || password.length > 512) return fail;
+  if (!misCheckLoginRate_('admin')) return { ok: false, error: 'कई बार गलत password डाला गया। 15 मिनट बाद फिर कोशिश करें।' };
   const expected = PropertiesService.getScriptProperties().getProperty(MIS_ADMIN_PROPERTY) || '';
-  if (expected.length < 32 || !misSafeEqual_(password, expected)) {
-    return { ok: false, error: 'Admin password is incorrect, or sign-in is temporarily unavailable.' };
-  }
+  if (expected.length < MIS_ADMIN_MIN_LENGTH || !misSafeEqual_(password, expected)) return fail;
 
   misClearLoginRate_('admin');
   const token = misNewToken_();
-  CacheService.getScriptCache().put('mis:session:' + token, JSON.stringify({ role: 'admin' }),
-    MIS_SESSION_SECONDS);
+  CacheService.getScriptCache().put('mis:session:' + token, JSON.stringify({ role: 'admin' }), MIS_SESSION_SECONDS);
   return { ok: true, token: token, role: 'admin' };
 }
 
@@ -123,225 +152,327 @@ function misCheckLoginRate_(identity) {
 }
 
 function misClearLoginRate_(identity) {
-  CacheService.getScriptCache().remove('mis:login:' +
-    misPasswordHash_(String(identity), 'rate-limit'));
+  CacheService.getScriptCache().remove('mis:login:' + misPasswordHash_(String(identity), 'rate-limit'));
 }
 
-function misMappedStudents_(udise) {
-  const sheet = SpreadsheetApp.openById(MIS_SOURCE_SHEET_ID).getSheetByName(MIS_SOURCE_TAB);
-  if (!sheet) throw new Error('Mapped student sheet is missing.');
-  const header = misHeader_(sheet, 'Centre UDISE Code');
-  const centreCol = header.headers.indexOf('Centre UDISE Code') + 1;
-  const count = sheet.getLastRow() - header.row;
-  if (count <= 0) return [];
+// ---------- centre PINs ----------
 
-  const centreCodes = sheet.getRange(header.row + 1, centreCol, count, 1).getDisplayValues();
-  const rowNumbers = [];
-  centreCodes.forEach((row, index) => {
-    if (misCode_(row[0]) === udise) rowNumbers.push(header.row + 1 + index);
-  });
-
-  const rows = [];
-  let runStart = -1;
-  let previous = -2;
-  rowNumbers.concat([Infinity]).forEach(rowNumber => {
-    if (rowNumber !== previous + 1) {
-      if (runStart >= 0) {
-        rows.push(...sheet.getRange(runStart, 1, previous - runStart + 1, header.headers.length)
-          .getDisplayValues());
-      }
-      runStart = rowNumber === Infinity ? -1 : rowNumber;
-    }
-    previous = rowNumber;
-  });
-
-  return rows.map(row => ({
-    pen: misValue_(row, header.headers, 'Student PEN'),
-    name: misValue_(row, header.headers, 'Student Name'),
-    fatherName: misValue_(row, header.headers, 'Father Name'),
-    motherName: misValue_(row, header.headers, 'Mother Name'),
-    mobile: misValue_(row, header.headers, 'Mobile No'),
-    lastSchoolName: misValue_(row, header.headers, 'Last School Name'),
-    lastUdiseCode: misValue_(row, header.headers, 'Last UDISE Code'),
-    lastClass: misValue_(row, header.headers, 'Last Class'),
-    eligibleClass: misValue_(row, header.headers, 'Eligible Class to Import')
-  })).filter(student => student.pen || student.name)
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function misCentreInfo_(udise) {
+function misCentres_() {
   const sheet = SpreadsheetApp.openById(MIS_SOURCE_SHEET_ID).getSheetByName(MIS_CENTRES_TAB);
-  if (!sheet) throw new Error('Centre master sheet is missing.');
-  const header = misHeader_(sheet, 'Centre UDISE');
-  const codeCol = header.headers.indexOf('Centre UDISE');
-  const nameCol = header.headers.indexOf('Centre Name');
+  if (!sheet) throw new Error('Centre List sheet is missing.');
+  const header = misHeader_(sheet, 'UDISE Code');
+  const h = header.headers;
+  const at = name => h.indexOf(name);
+  const ai = h.findIndex(name => String(name).indexOf('NIOS AI Code') === 0);
+  const cols = { udise: at('UDISE Code'), name: at('Centre Name'), district: at('District'), block: at('Block') };
+  if (Object.keys(cols).some(key => cols[key] < 0)) throw new Error('Centre List headers are missing.');
   const count = sheet.getLastRow() - header.row;
-  if (codeCol < 0 || nameCol < 0 || count <= 0) return null;
-  const rows = sheet.getRange(header.row + 1, 1, count, header.headers.length).getDisplayValues();
-  const row = rows.find(item => misCode_(item[codeCol]) === udise);
-  return row ? { name: String(row[nameCol] || '').trim() } : null;
-}
-
-function misCentreAdmissions_(udise) {
-  const sheet = ensureMisSheet_(misStore_(), 'Admissions', MIS_ADMISSION_HEADERS);
-  const count = sheet.getLastRow() - 1;
   if (count <= 0) return [];
-  return sheet.getRange(2, 1, count, MIS_ADMISSION_HEADERS.length).getDisplayValues()
-    .filter(row => misCode_(row[1]) === udise)
-    .map(misAdmissionObject_)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return sheet.getRange(header.row + 1, 1, count, h.length).getDisplayValues()
+    .map(row => ({
+      udise: misCode_(row[cols.udise]),
+      name: misText_(row[cols.name]),
+      district: misText_(row[cols.district]),
+      block: misText_(row[cols.block]),
+      ai: ai >= 0 ? misText_(row[ai]) : ''
+    }))
+    .filter(centre => /^\d{11}$/.test(centre.udise));
 }
 
-function misSaveAdmission_(udise, input) {
-  const type = input.recordType === 'new' ? 'new' : input.recordType === 'mapped' ? 'mapped' : '';
-  if (!type) return { ok: false, error: 'Choose a listed student or a new admission.' };
-
-  let base = {};
-  const pen = String(input.studentPen || '').trim();
-  if (type === 'mapped') {
-    if (!pen) return { ok: false, error: 'Select a student from your centre list.' };
-    base = misMappedStudents_(udise).find(student => student.pen === pen);
-    if (!base) return { ok: false, error: 'That student is not mapped to your centre.' };
-  } else {
-    const name = misClean_(input.studentName, 120);
-    const fatherName = misClean_(input.fatherName, 120);
-    const motherName = misClean_(input.motherName, 120);
-    const lastSchoolName = misClean_(input.lastSchoolName, 200);
-    if (!name || !fatherName || !motherName || !lastSchoolName) {
-      return { ok: false, error: 'Enter the student, father, mother, and previous school names.' };
-    }
-    base = { name: name, fatherName: fatherName, motherName: motherName,
-      lastSchoolName: lastSchoolName, lastUdiseCode: '' };
-  }
-
-  const admissionClass = String(input.admissionClass || '');
-  if (admissionClass !== '10' && admissionClass !== '12') {
-    return { ok: false, error: 'Admission class must be 10 or 12.' };
-  }
-  const mobile = misMobile_(input.mobile || base.mobile);
-  if (!mobile) return { ok: false, error: 'Enter a valid 10-digit mobile number.' };
-  const aadhaarLast4 = String(input.aadhaarLast4 || '').trim();
-  if (aadhaarLast4 && !/^\d{4}$/.test(aadhaarLast4)) {
-    return { ok: false, error: 'Enter only the last four Aadhaar digits.' };
-  }
-  const aadhaarVerified = input.aadhaarVerified === true;
-  if (aadhaarVerified && !aadhaarLast4) {
-    return { ok: false, error: 'Enter the last four digits before marking Aadhaar verified.' };
-  }
-  const admissionDate = misDate_(input.admissionDate);
-  if (!admissionDate) return { ok: false, error: 'Enter a valid admission date.' };
-  const niosUploaded = input.niosUploaded === true;
-  const niosUploadDate = niosUploaded ? misDate_(input.niosUploadDate) : '';
-  const niosReference = niosUploaded ? misClean_(input.niosReference, 80) : '';
-  if (niosUploaded && (!niosUploadDate || !niosReference)) {
-    return { ok: false, error: 'For NIOS-uploaded students, enter the upload date and NIOS reference.' };
-  }
-
-  const store = misStore_();
-  const sheet = ensureMisSheet_(store, 'Admissions', MIS_ADMISSION_HEADERS);
+// Adds a PIN row for every Centre List centre that has none. Existing PINs never change.
+function misEnsurePins_(store) {
+  const sheet = ensureMisSheet_(store, MIS_PINS_TAB, MIS_PIN_HEADERS);
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return { ok: false, error: 'Another update is running. Please try again.' };
+  if (!lock.tryLock(30000)) return 0;
   try {
-    const last = sheet.getLastRow();
-    const values = last > 1 ? sheet.getRange(2, 1, last - 1, MIS_ADMISSION_HEADERS.length).getDisplayValues() : [];
-    let index = -1;
-    const recordId = String(input.recordId || '');
-    if (recordId) {
-      index = values.findIndex(row => row[0] === recordId && misCode_(row[1]) === udise);
-      if (index < 0) return { ok: false, error: 'Admission record not found for this centre.' };
-    } else if (type === 'mapped' && pen) {
-      index = values.findIndex(row => misCode_(row[1]) === udise && row[2] === 'mapped' && row[3] === pen);
+    const have = new Set(misPinRows_(sheet).map(row => misCode_(row[2])));
+    const seen = new Set();
+    const add = misCentres_().filter(centre => {
+      if (have.has(centre.udise) || seen.has(centre.udise)) return false;
+      seen.add(centre.udise);
+      return true;
+    }).map(centre => [centre.district, centre.block, centre.udise, centre.name, centre.ai, misRandomPin_()]
+      .map(misSheetSafeText_));
+    if (add.length) {
+      const range = sheet.getRange(sheet.getLastRow() + 1, 1, add.length, MIS_PIN_HEADERS.length);
+      range.setNumberFormat('@');
+      range.setValues(add);
     }
-
-    const now = new Date().toISOString();
-    const id = index >= 0 ? values[index][0] : misNewToken_();
-    const createdAt = index >= 0 ? values[index][17] : now;
-    const row = [
-      id, udise, type, type === 'mapped' ? pen : '',
-      type === 'mapped' ? base.name : misClean_(input.studentName, 120),
-      type === 'mapped' ? base.fatherName : misClean_(input.fatherName, 120),
-      type === 'mapped' ? base.motherName : misClean_(input.motherName, 120),
-      type === 'mapped' ? base.lastSchoolName : misClean_(input.lastSchoolName, 200),
-      type === 'mapped' ? base.lastUdiseCode : '',
-      admissionClass, mobile, aadhaarLast4, aadhaarVerified ? 'Yes' : 'No',
-      admissionDate, niosUploaded ? 'Yes' : 'No', niosUploadDate, niosReference,
-      createdAt, now
-    ].map(misSheetSafeText_);
-    const targetRow = index >= 0 ? index + 2 : sheet.getLastRow() + 1;
-    sheet.getRange(targetRow, 1, 1, row.length).setNumberFormat('@');
-    sheet.getRange(targetRow, 1, 1, row.length).setValues([row]);
-    let warning = '';
-    try {
-      misAudit_(store, udise, index >= 0 ? 'updated' : 'created', id);
-    } catch (error) {
-      console.error(error && error.stack ? error.stack : String(error));
-      warning = 'Admission save ho gaya, lekin audit log update nahi hua. MIS admin ko batayein.';
-    }
-    return { ok: true, record: misAdmissionObject_(row), warning: warning };
+    return add.length;
   } finally {
     lock.releaseLock();
   }
 }
 
-function misReport_() {
-  const source = SpreadsheetApp.openById(MIS_SOURCE_SHEET_ID);
-  const centresSheet = source.getSheetByName(MIS_CENTRES_TAB);
-  if (!centresSheet) throw new Error('Centre master sheet is missing.');
-  const sourceHeader = misHeader_(centresSheet, 'Centre UDISE');
-  const centreData = centresSheet.getRange(
-    sourceHeader.row, 1, centresSheet.getLastRow() - sourceHeader.row + 1,
-    centresSheet.getLastColumn()
-  ).getDisplayValues();
-  const headers = centreData[0] || [];
-  const codeCol = headers.indexOf('Centre UDISE');
-  const nameCol = headers.indexOf('Centre Name');
-  const districtCol = headers.indexOf('District');
-  const blockCol = headers.indexOf('Block');
-  if ([codeCol, nameCol, districtCol, blockCol].some(index => index < 0)) {
-    throw new Error('Centre master headers are missing.');
-  }
-
-  const counts = new Map();
-  const admissions = ensureMisSheet_(misStore_(), 'Admissions', MIS_ADMISSION_HEADERS);
-  const last = admissions.getLastRow();
-  if (last > 1) {
-    admissions.getRange(2, 1, last - 1, MIS_ADMISSION_HEADERS.length).getDisplayValues().forEach(row => {
-      const code = misCode_(row[1]);
-      if (!code) return;
-      const count = counts.get(code) || { total: 0, mapped: 0, new: 0, niosUploaded: 0, niosPending: 0 };
-      count.total++;
-      count[row[2] === 'mapped' ? 'mapped' : 'new']++;
-      count[row[14] === 'Yes' ? 'niosUploaded' : 'niosPending']++;
-      counts.set(code, count);
-    });
-  }
-
-  return centreData.slice(1).map(row => {
-    const code = misCode_(row[codeCol]);
-    const count = counts.get(code) || { total: 0, mapped: 0, new: 0, niosUploaded: 0, niosPending: 0 };
-    return {
-      udise: code, name: row[nameCol], district: row[districtCol], block: row[blockCol],
-      total: count.total, mapped: count.mapped, new: count.new,
-      niosUploaded: count.niosUploaded, niosPending: count.niosPending
-    };
-  }).filter(centre => centre.udise);
+function misPinRows_(sheet) {
+  const last = sheet.getLastRow();
+  return last > 1 ? sheet.getRange(2, 1, last - 1, MIS_PIN_HEADERS.length).getDisplayValues() : [];
 }
 
-function misAudit_(store, udise, action, recordId) {
-  const sheet = ensureMisSheet_(store, 'Audit Log', MIS_AUDIT_HEADERS);
-  sheet.appendRow([new Date().toISOString(), udise, action, recordId]);
+function misPinMap_(store) {
+  const map = new Map();
+  misPinRows_(ensureMisSheet_(store, MIS_PINS_TAB, MIS_PIN_HEADERS)).forEach(row => {
+    const udise = misCode_(row[2]);
+    if (/^\d{11}$/.test(udise) && !map.has(udise)) {
+      map.set(udise, { district: row[0], block: row[1], udise: udise, name: row[3], ai: row[4], pin: String(row[5]).trim() });
+    }
+  });
+  return map;
 }
 
-function misAdmissionObject_(row) {
-  return {
-    id: row[0], recordType: row[2], studentPen: row[3], studentName: row[4],
-    fatherName: row[5], motherName: row[6], lastSchoolName: row[7],
-    lastUdiseCode: row[8], admissionClass: row[9], mobile: row[10],
-    aadhaarLast4: row[11], aadhaarVerified: row[12] === 'Yes',
-    admissionDate: row[13], niosUploaded: row[14] === 'Yes',
-    niosUploadDate: row[15], niosReference: row[16],
-    createdAt: row[17], updatedAt: row[18]
+function misPinList_(store) {
+  misEnsurePins_(store);
+  return Array.from(misPinMap_(store).values());
+}
+
+function misRandomPin_() {
+  const hex = Utilities.getUuid().replace(/-/g, '');
+  return String(100000 + parseInt(hex.slice(-12), 16) % 900000);
+}
+
+// ---------- mapped student list (read-only) ----------
+
+function misListStudents_() {
+  const sheet = SpreadsheetApp.openById(MIS_SOURCE_SHEET_ID).getSheetByName(MIS_STUDENTS_TAB);
+  if (!sheet) throw new Error('Mapped student sheet is missing.');
+  const header = misHeader_(sheet, 'Centre UDISE Code');
+  const names = {
+    pen: 'Student PEN', district: 'District Name', block: 'Block Name', school: 'Last School Name',
+    name: 'Student Name', mobile: 'Mobile No', mother: 'Mother Name', father: 'Father Name',
+    centre: 'Centre UDISE Code', centreName: 'Centre Name'
   };
+  const idx = {};
+  Object.keys(names).forEach(key => {
+    idx[key] = header.headers.indexOf(names[key]);
+    if (idx[key] < 0) throw new Error('Mapped student column missing: ' + names[key]);
+  });
+  const width = Math.max.apply(null, Object.keys(idx).map(key => idx[key])) + 1;
+  const count = sheet.getLastRow() - header.row;
+  if (count <= 0) return [];
+  return sheet.getRange(header.row + 1, 1, count, width).getValues().map(row => ({
+    pen: misText_(row[idx.pen]),
+    name: misText_(row[idx.name]),
+    father: misText_(row[idx.father]),
+    mother: misText_(row[idx.mother]),
+    mobile: misText_(row[idx.mobile]),
+    school: misText_(row[idx.school]),
+    district: misText_(row[idx.district]),
+    block: misText_(row[idx.block]),
+    centre: misCode_(row[idx.centre]),
+    centreName: misText_(row[idx.centreName])
+  })).filter(student => student.pen && student.name);
+}
+
+function misPublicStudent_(student, session, addedBy) {
+  const own = student.centre === session.udise;
+  const added = addedBy.get(student.pen);
+  return {
+    pen: student.pen, name: student.name, father: student.father, mother: student.mother,
+    school: student.school, district: student.district, block: student.block,
+    mobile: own ? student.mobile : misMaskMobile_(student.mobile),
+    listedUdise: student.centre, listedName: student.centreName, own: own,
+    addedByMe: !!added && added.udise === session.udise,
+    addedBy: added && added.udise !== session.udise ? added.centreName : ''
+  };
+}
+
+function misAddedMap_(rows) {
+  const map = new Map();
+  rows.forEach(row => {
+    const pen = String(row[MIS_COL.pen] || '').trim();
+    if (pen && !map.has(pen)) map.set(pen, { udise: misCode_(row[MIS_COL.udise]), centreName: row[MIS_COL.centreName] });
+  });
+  return map;
+}
+
+// ---------- centre actions ----------
+
+function misCentreHome_(session) {
+  const rows = misEntryRows_(misStore_());
+  const added = misAddedMap_(rows);
+  const entries = rows.filter(row => misCode_(row[MIS_COL.udise]) === session.udise)
+    .map(misEntryObject_)
+    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  const list = misListStudents_().filter(student => student.centre === session.udise)
+    .map(student => misPublicStudent_(student, session, added))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { ok: true, entries: entries, list: list };
+}
+
+function misSearch_(session, body) {
+  const nameWords = misWords_(body.name);
+  const fatherWords = misWords_(body.father);
+  if (!nameWords.length || !fatherWords.length) {
+    return { ok: false, error: 'छात्र का नाम और पिता का नाम, दोनों लिखें (कम से कम 2 अक्षर)।' };
+  }
+  const added = misAddedMap_(misEntryRows_(misStore_()));
+  const rank = student => student.centre === session.udise ? 0
+    : misNorm_(student.district) === misNorm_(session.district) ? 1 : 2;
+  const hits = misListStudents_().filter(student =>
+    misMatches_(student.name, nameWords) && misMatches_(student.father, fatherWords))
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  return {
+    ok: true,
+    total: hits.length,
+    students: hits.slice(0, MIS_SEARCH_LIMIT).map(student => misPublicStudent_(student, session, added))
+  };
+}
+
+function misAdd_(session, body) {
+  const nios = body.nios === true;
+  const enrolment = nios ? misClean_(body.enrolment, 40) : '';
+  let base;
+  if (body.pen) {
+    const pen = String(body.pen).trim();
+    const student = misListStudents_().find(item => item.pen === pen);
+    if (!student) return { ok: false, error: 'यह छात्र सूची में नहीं मिला।' };
+    base = {
+      type: 'List', pen: pen, name: student.name, father: student.father, mobile: student.mobile,
+      listedUdise: student.centre, listedName: student.centreName
+    };
+  } else {
+    const name = misClean_(body.name, 120);
+    const father = misClean_(body.father, 120);
+    if (!misWords_(name).length || !misWords_(father).length) {
+      return { ok: false, error: 'नए छात्र का नाम और पिता का नाम लिखें।' };
+    }
+    let mobile = '';
+    if (String(body.mobile || '').trim()) {
+      mobile = misMobile_(body.mobile);
+      if (!mobile) return { ok: false, error: 'सही 10 अंकों का mobile नंबर लिखें, या खाना खाली छोड़ दें।' };
+    }
+    base = { type: 'New', pen: '', name: name, father: father, mobile: mobile, listedUdise: '', listedName: '' };
+  }
+
+  const store = misStore_();
+  const sheet = ensureMisSheet_(store, MIS_ENTRIES_TAB, MIS_ENTRY_HEADERS);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी दूसरा काम चल रहा है। कुछ सेकंड बाद फिर कोशिश करें।' };
+  try {
+    const rows = misEntryRows_(store);
+    if (base.type === 'List') {
+      const existing = rows.find(row => String(row[MIS_COL.pen]).trim() === base.pen);
+      if (existing) {
+        return { ok: false, error: misCode_(existing[MIS_COL.udise]) === session.udise
+          ? 'यह छात्र आपकी सूची में पहले से है।'
+          : 'यह छात्र पहले से ' + existing[MIS_COL.centreName] + ' की सूची में जुड़ा है।' };
+      }
+    } else {
+      const key = misNorm_(base.name) + '|' + misNorm_(base.father);
+      const duplicate = rows.some(row => misCode_(row[MIS_COL.udise]) === session.udise &&
+        misNorm_(misPlain_(row[MIS_COL.name])) + '|' + misNorm_(misPlain_(row[MIS_COL.father])) === key);
+      if (duplicate) return { ok: false, error: 'इसी नाम और पिता के नाम वाला छात्र आपकी सूची में पहले से है।' };
+    }
+
+    const now = new Date().toISOString();
+    const today = misToday_();
+    const row = [
+      misNewToken_(), session.udise, session.name, session.district, session.block, base.type,
+      base.pen, base.name, base.father, base.mobile, base.listedUdise, base.listedName,
+      nios ? 'Yes' : 'No', enrolment, today, nios ? today : '', now
+    ].map(misSheetSafeText_);
+    const range = sheet.getRange(sheet.getLastRow() + 1, 1, 1, row.length);
+    range.setNumberFormat('@');
+    range.setValues([row]);
+    misAuditSafe_(store, session.udise, 'added ' + base.type, row[0]);
+    return { ok: true, entry: misEntryObject_(row) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function misUpdate_(session, body) {
+  const id = String(body.id || '');
+  const nios = body.nios === true;
+  const enrolment = nios ? misClean_(body.enrolment, 40) : '';
+  const store = misStore_();
+  const sheet = ensureMisSheet_(store, MIS_ENTRIES_TAB, MIS_ENTRY_HEADERS);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी दूसरा काम चल रहा है। कुछ सेकंड बाद फिर कोशिश करें।' };
+  try {
+    const rows = misEntryRows_(store);
+    const index = rows.findIndex(row => row[MIS_COL.id] === id && misCode_(row[MIS_COL.udise]) === session.udise);
+    if (index < 0) return { ok: false, error: 'यह entry आपकी सूची में नहीं मिली।' };
+    const row = rows[index].slice();
+    row[MIS_COL.nios] = nios ? 'Yes' : 'No';
+    row[MIS_COL.enrolment] = misSheetSafeText_(enrolment);
+    row[MIS_COL.niosOn] = nios ? (row[MIS_COL.niosOn] || misToday_()) : '';
+    row[MIS_COL.updatedAt] = new Date().toISOString();
+    const range = sheet.getRange(index + 2, 1, 1, row.length);
+    range.setNumberFormat('@');
+    range.setValues([row]);
+    misAuditSafe_(store, session.udise, nios ? 'nios yes' : 'nios no', id);
+    return { ok: true, entry: misEntryObject_(row) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function misRemove_(session, body) {
+  const id = String(body.id || '');
+  const store = misStore_();
+  const sheet = ensureMisSheet_(store, MIS_ENTRIES_TAB, MIS_ENTRY_HEADERS);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी दूसरा काम चल रहा है। कुछ सेकंड बाद फिर कोशिश करें।' };
+  try {
+    const rows = misEntryRows_(store);
+    const index = rows.findIndex(row => row[MIS_COL.id] === id && misCode_(row[MIS_COL.udise]) === session.udise);
+    if (index < 0) return { ok: false, error: 'यह entry आपकी सूची में नहीं मिली।' };
+    sheet.deleteRow(index + 2);
+    misAuditSafe_(store, session.udise, 'removed', id);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------- admin report ----------
+
+function misReport_() {
+  const store = misStore_();
+  const pins = misPinList_(store);
+  const blank = () => ({ total: 0, list: 0, fresh: 0, nios: 0, pending: 0 });
+  const counts = new Map();
+  misEntryRows_(store).forEach(row => {
+    const udise = misCode_(row[MIS_COL.udise]);
+    const count = counts.get(udise) || blank();
+    count.total++;
+    count[row[MIS_COL.type] === 'List' ? 'list' : 'fresh']++;
+    count[row[MIS_COL.nios] === 'Yes' ? 'nios' : 'pending']++;
+    counts.set(udise, count);
+  });
+  const centres = pins.map(centre => Object.assign({
+    udise: centre.udise, name: centre.name, district: centre.district, block: centre.block, ai: centre.ai
+  }, counts.get(centre.udise) || blank()));
+  return { ok: true, centres: centres };
+}
+
+// ---------- store helpers ----------
+
+function misEntryRows_(store) {
+  const sheet = ensureMisSheet_(store, MIS_ENTRIES_TAB, MIS_ENTRY_HEADERS);
+  const last = sheet.getLastRow();
+  return last > 1 ? sheet.getRange(2, 1, last - 1, MIS_ENTRY_HEADERS.length).getDisplayValues() : [];
+}
+
+function misEntryObject_(row) {
+  const c = MIS_COL;
+  return {
+    id: row[c.id], udise: row[c.udise], centreName: row[c.centreName], district: row[c.district],
+    block: row[c.block], type: row[c.type], pen: row[c.pen], name: misPlain_(row[c.name]),
+    father: misPlain_(row[c.father]), mobile: row[c.mobile], listedUdise: row[c.listedUdise],
+    listedName: row[c.listedName], nios: row[c.nios] === 'Yes', enrolment: misPlain_(row[c.enrolment]),
+    addedOn: row[c.addedOn], niosOn: row[c.niosOn], updatedAt: row[c.updatedAt]
+  };
+}
+
+function misAuditSafe_(store, udise, action, recordId) {
+  try {
+    ensureMisSheet_(store, MIS_AUDIT_TAB, MIS_AUDIT_HEADERS)
+      .appendRow([new Date().toISOString(), udise, action, recordId]);
+  } catch (error) {
+    console.error(error && error.stack ? error.stack : String(error));
+  }
 }
 
 function misHeader_(sheet, required) {
@@ -352,11 +483,6 @@ function misHeader_(sheet, required) {
     if (top[index].indexOf(required) >= 0) return { row: index + 1, headers: top[index] };
   }
   throw new Error('Required sheet headers are missing.');
-}
-
-function misValue_(row, headers, name) {
-  const index = headers.indexOf(name);
-  return index < 0 ? '' : String(row[index] || '').trim();
 }
 
 function ensureMisSheet_(ss, name, headers) {
@@ -380,13 +506,39 @@ function misStore_() {
   return SpreadsheetApp.openById(id);
 }
 
+// ---------- small helpers ----------
+
 function misCode_(value) {
   const code = String(value === null || value === undefined ? '' : value).trim().replace(/\.0$/, '');
   return /^\d{10}$/.test(code) ? '0' + code : code;
 }
 
+function misText_(value) {
+  return String(value === null || value === undefined ? '' : value).trim();
+}
+
 function misClean_(value, maxLength) {
-  return String(value === null || value === undefined ? '' : value).trim().slice(0, maxLength);
+  return misText_(value).replace(/\s+/g, ' ').slice(0, maxLength);
+}
+
+// Removes the apostrophe that misSheetSafeText_ adds in front of formula-like text.
+function misPlain_(value) {
+  const text = String(value || '');
+  return /^'[\s]*[=+\-@]/.test(text) ? text.slice(1) : text;
+}
+
+function misNorm_(value) {
+  return String(value || '').toUpperCase().replace(/[^A-Z0-9\u0900-\u097F]/g, '');
+}
+
+function misWords_(value) {
+  return String(value || '').toUpperCase().split(/[^A-Z0-9\u0900-\u097F]+/)
+    .filter(word => word.length >= 2);
+}
+
+function misMatches_(target, words) {
+  const text = misNorm_(target);
+  return words.every(word => text.indexOf(word) >= 0);
 }
 
 function misSheetSafeText_(value) {
@@ -394,17 +546,22 @@ function misSheetSafeText_(value) {
   return /^[\s]*[=+\-@]/.test(text) ? "'" + text : text;
 }
 
+// A real Indian mobile: 10 digits starting 6-9, not a placeholder such as 9999999999.
 function misMobile_(value) {
-  const digits = String(value || '').replace(/\D/g, '');
-  return digits.length === 12 && digits.slice(0, 2) === '91' ? digits.slice(2) :
-    digits.length === 10 ? digits : '';
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.slice(0, 2) === '91') digits = digits.slice(2);
+  if (digits.length === 11 && digits.charAt(0) === '0') digits = digits.slice(1);
+  if (!/^[6-9]\d{9}$/.test(digits) || /^(\d)\1{9}$/.test(digits)) return '';
+  return digits;
 }
 
-function misDate_(value) {
-  const date = String(value || '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
-  const parsed = new Date(date + 'T00:00:00Z');
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : '';
+function misMaskMobile_(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  return digits.length >= 4 ? 'XXXXXX' + digits.slice(-4) : '';
+}
+
+function misToday_() {
+  return Utilities.formatDate(new Date(), MIS_TZ, 'yyyy-MM-dd');
 }
 
 function misPasswordHash_(password, salt) {
@@ -427,12 +584,8 @@ function misSafeEqual_(left, right) {
   return difference === 0;
 }
 
-function misRandomHex_() {
-  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
-}
-
 function misNewToken_() {
-  return misRandomHex_();
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
 }
 
 function misJson_(value) {

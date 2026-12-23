@@ -4,498 +4,490 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>NIOS Admission MIS</title>
+<title>NIOS प्रवेश MIS · उत्तर प्रदेश</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Mukta:wght@600;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <style>
-:root{--paper:#f3f5f4;--sheet:#fff;--ink:#15212a;--muted:#56656c;--rule:#d5dcd9;--field:#f8faf9;--teal:#17656e;--teal-soft:#e2efee;--warn:#a8321e;--ok:#2f7a3d;--accent:#e08e0b;--display:"Mukta","Hind",sans-serif;--body:"Hind",system-ui,sans-serif}
+:root{--paper:#f3f5f4;--sheet:#fff;--ink:#15212a;--muted:#56656c;--rule:#d5dcd9;--field:#f8faf9;--teal:#17656e;--teal-soft:#e2efee;--warn:#a8321e;--warn-soft:#fff1ed;--ok:#2f7a3d;--ok-soft:#e6f3e8;--accent:#e08e0b;--display:"Mukta","Hind",sans-serif;--body:"Hind",system-ui,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--body)}
 [hidden]{display:none!important}
-.wrap{max-width:1120px;margin:auto;padding:20px 16px 48px;display:grid;gap:18px}
+.wrap{max-width:1120px;margin:auto;padding:20px 16px 48px;display:grid;gap:16px}
 header,.topline,.section-head,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 h1,h2,h3,p{margin:0}
 h1,h2,h3{font-family:var(--display)}
-h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.1}
-h1 small{display:block;color:var(--muted);font:500 .92rem var(--body);margin-top:5px}
-h2{font-size:1.25rem}
-.muted,.note{color:var(--muted)}
-.card{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:18px}
-.login{max-width:480px;margin:4vh auto;display:grid;gap:14px;border:2px solid var(--ink)}
+h1{font-size:clamp(1.6rem,4vw,2.3rem);line-height:1.1}
+h1 small{display:block;color:var(--muted);font:500 .95rem var(--body);margin-top:6px}
+h2{font-size:1.22rem}
+.muted{color:var(--muted)}
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:18px;display:grid;gap:12px}
+.login{max-width:440px;width:100%;margin:3vh auto;border:2px solid var(--ink)}
 .field{display:grid;gap:4px}
-.field label,.field span{font-weight:600}
+.field label,.field legend{font-weight:600}
+fieldset{border:0;margin:0;padding:0}
 input,select{width:100%;font:inherit;padding:10px 12px;border:2px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink)}
-input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-button,.button{font:600 1rem var(--body);border:0;border-radius:8px;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-.primary{background:var(--teal);color:white}
+input[type=radio]{width:auto;margin:0 6px 0 0}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:600 1rem var(--body);border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
+.primary{background:var(--teal);color:#fff}
 .secondary{background:var(--teal-soft);color:var(--ink)}
-.danger{background:transparent;border:1.5px solid var(--ink);color:var(--ink)}
+.plain{background:transparent;border:1.5px solid var(--ink);color:var(--ink)}
+.link{background:none;padding:0;color:var(--teal);text-decoration:underline;font-weight:600}
+.small{padding:6px 10px;font-size:.92rem}
 button:disabled{opacity:.55;cursor:wait}
 .msg{min-height:1.4em;color:var(--muted)}
 .msg.err{color:var(--warn);font-weight:600}
 .msg.ok{color:var(--ok);font-weight:600}
 .notice{padding:12px 14px;border-left:4px solid var(--teal);background:var(--teal-soft);border-radius:6px}
-.notice.warning{border-color:var(--warn);background:#fff1ed}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.stat{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:14px}
-.stat span{display:block;color:var(--muted);font-size:.9rem}
+.stat{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+.stat span{display:block;color:var(--muted);font-size:.92rem}
 .stat b{font-size:1.8rem;line-height:1.2}
-.tabs{display:flex;flex-wrap:wrap;gap:8px}
-.tabs button{background:var(--sheet);border:2px solid var(--rule);color:var(--ink)}
-.tabs button[aria-selected="true"]{background:var(--teal);border-color:var(--teal);color:white}
-.toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-.results{display:grid;gap:8px;max-height:420px;overflow:auto}
-.student{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--rule);border-radius:8px;padding:12px;background:var(--sheet)}
-.student b{display:block;font-size:1.05rem}
+.stat.ok b{color:var(--ok)}
+.stat.warn b{color:var(--warn)}
+.searchgrid{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}
+.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.results{display:grid;gap:8px}
+.student{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--rule);border-radius:8px;padding:12px}
+.student b{font-size:1.05rem}
 .student small{display:block;color:var(--muted)}
-.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.formgrid .wide{grid-column:1/-1}
-.table-wrap{overflow:auto;border:1px solid var(--rule);border-radius:8px;background:var(--sheet)}
-table{width:100%;border-collapse:collapse;font-size:.92rem}
-th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
-th{background:var(--teal-soft);position:sticky;top:0}
-td.wrap{white-space:normal;min-width:180px;padding:9px 11px}
-.pill{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--teal-soft)}
-.pill.pending{background:#fff1ed;color:var(--warn)}
-.privacy{font-size:.9rem}
-a{color:var(--teal)}
-footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
-@media(max-width:640px){.formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}.toolbar{grid-template-columns:1fr}.student{grid-template-columns:1fr}.student button{justify-self:start}}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.85rem;background:var(--teal-soft);margin-left:6px;font-weight:600}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:600;font-size:.9rem;white-space:nowrap}
+.pill.done{background:var(--ok-soft);color:var(--ok)}
+.pill.pending{background:var(--warn-soft);color:var(--warn)}
+.table-wrap{overflow:auto;border:1px solid var(--rule);border-radius:8px;max-height:560px}
+table{width:100%;border-collapse:collapse;font-size:.94rem}
+th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+th{background:var(--teal-soft);position:sticky;top:0;white-space:nowrap}
+td.num,th.num{text-align:right}
+td small{display:block;color:var(--muted)}
+.rowbtns{display:flex;gap:6px;flex-wrap:wrap}
+details summary{cursor:pointer;font:700 1.1rem var(--display)}
+.radio{display:flex;align-items:center;gap:4px;font-weight:500}
+footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font-size:.92rem}
+@media(max-width:700px){.searchgrid,.formgrid{grid-template-columns:1fr}.student{grid-template-columns:1fr}.student button{justify-self:start}}
 </style>
 </head>
 <body>
 <main class="wrap">
   <header>
-    <h1>NIOS Admission MIS<small>Centre admission tracking · Uttar Pradesh</small></h1>
-    <a href="../map/">Purani NIOS student list</a>
+    <h1>NIOS प्रवेश MIS<small>सरकारी NIOS केंद्र · उत्तर प्रदेश · कितने छात्र आए, किनका NIOS में प्रवेश हुआ</small></h1>
   </header>
 
+  <!-- Login -->
   <section id="loginView" class="card login">
-    <h2>Alag MIS login</h2>
-    <p class="notice">Centre login: User ID aur password dono mein apna UDISE code bharein. Admin ke liye alag password hoga.</p>
-    <div class="field">
-      <label for="loginType">Login type</label>
-      <select id="loginType"><option value="centre">Centre</option><option value="admin">Admin</option></select>
-    </div>
+    <h2 id="loginTitle">केंद्र login</h2>
     <div class="field" id="userField">
-      <label for="userId">Centre UDISE</label>
-      <input id="userId" inputmode="numeric" autocomplete="username" maxlength="11">
+      <label for="userId">केंद्र का UDISE code</label>
+      <input id="userId" inputmode="numeric" autocomplete="username" maxlength="11" placeholder="11 अंक">
     </div>
     <div class="field">
-      <label for="password" id="passwordLabel">Password (same UDISE code)</label>
-      <input id="password" type="password" autocomplete="current-password" required>
+      <label for="password" id="passwordLabel">PIN (6 अंक)</label>
+      <input id="password" type="password" autocomplete="current-password">
     </div>
     <button class="primary" id="loginButton" type="button">Login</button>
     <p class="msg" id="loginMessage" role="status" aria-live="polite"></p>
+    <p class="muted" id="loginHelp">PIN आपको NIOS / ज़िला टीम से मिलेगा। <button type="button" class="link" id="loginSwitch">Admin login</button></p>
   </section>
 
-  <section id="appView" hidden>
-    <div class="card topline">
-      <div>
-        <h2 id="accountTitle">Admission MIS</h2>
-        <p class="muted" id="accountMeta"></p>
+  <!-- Centre -->
+  <section id="centreView" hidden>
+    <div class="wrap" style="padding:0">
+      <div class="card topline">
+        <div><h2 id="centreTitle"></h2><p class="muted" id="centreMeta"></p></div>
+        <button class="plain" type="button" data-logout>Logout</button>
       </div>
-      <button class="danger" id="logoutButton" type="button">Logout</button>
-    </div>
 
-    <section id="centreView" hidden>
       <div class="stats" id="centreStats"></div>
-      <nav class="tabs" id="tabs" aria-label="Admission MIS sections">
-        <button type="button" data-panel="existingPanel" aria-selected="true">Mapped student chunen</button>
-        <button type="button" data-panel="newPanel" aria-selected="false">New admission</button>
-        <button type="button" data-panel="recordsPanel" aria-selected="false">Meri entries</button>
-      </nav>
+      <p class="msg" id="appMessage" role="status" aria-live="polite"></p>
 
-      <section id="existingPanel" class="card">
-        <div class="section-head">
-          <div><h2>Centre ki mapped student list</h2><p class="muted">Naam, mobile, PEN ya parent name se search karein.</p></div>
-          <span id="studentCount" class="muted"></span>
-        </div>
-        <label class="field" for="studentSearch"><span>Student khojein</span>
-          <input id="studentSearch" type="search" autocomplete="off" placeholder="Naam / mobile / PEN / father name">
-        </label>
-        <div id="studentResults" class="results" aria-live="polite"></div>
-      </section>
-
-      <section id="newPanel" class="card" hidden>
-        <div class="section-head"><div><h2>New admission entry</h2><p class="muted">Yeh entry sirf MIS mein hogi; purani mapped list/sheet mein nahi.</p></div></div>
-        <button class="primary" id="newAdmissionButton" type="button">Student details bharein</button>
-      </section>
-
-      <section id="recordsPanel" class="card" hidden>
-        <div class="section-head"><div><h2>Meri admission entries</h2><p class="muted">Entry ko kholkar NIOS upload status update kar sakte hain.</p></div></div>
-        <div class="table-wrap"><table id="recordsTable"></table></div>
-      </section>
-
-      <section id="admissionFormPanel" class="card" hidden>
-        <div class="section-head"><div><h2 id="formTitle">Admission confirm karein</h2><p id="selectedStudentMeta" class="muted"></p></div></div>
-        <form id="admissionForm">
-          <input type="hidden" id="recordType">
-          <input type="hidden" id="recordId">
-          <input type="hidden" id="studentPen">
-          <div id="newStudentFields" class="formgrid" hidden>
-            <div class="field"><label for="studentName">Student ka naam *</label><input id="studentName" maxlength="120" autocomplete="off"></div>
-            <div class="field"><label for="admissionClass">Ab kis class mein admission? *</label><select id="admissionClass"><option value="">Chunein</option><option value="10">Class 10</option><option value="12">Class 12</option></select></div>
-            <div class="field"><label for="fatherName">Father ka naam *</label><input id="fatherName" maxlength="120" autocomplete="off"></div>
-            <div class="field"><label for="motherName">Mother ka naam *</label><input id="motherName" maxlength="120" autocomplete="off"></div>
-            <div class="field wide"><label for="lastSchoolName">Pichhla school / padhai kahan se ki? *</label><input id="lastSchoolName" maxlength="200" autocomplete="off"></div>
-          </div>
-          <div id="mappedStudentFields" class="notice" hidden></div>
-          <div class="formgrid">
-            <div class="field" id="mappedClassField" hidden><label for="mappedAdmissionClass">Ab kis class mein admission? *</label><select id="mappedAdmissionClass"><option value="">Chunein</option><option value="10">Class 10</option><option value="12">Class 12</option></select></div>
-            <div class="field"><label for="mobile">Mobile number *</label><input id="mobile" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel"></div>
-            <div class="field"><label for="aadhaarLast4">Aadhaar ke aakhri 4 ank (optional)</label><input id="aadhaarLast4" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off"></div>
-            <label class="field"><span>Aadhaar</span><span><input id="aadhaarVerified" type="checkbox" style="width:auto"> Document dekha / verify kiya</span></label>
-            <div class="field"><label for="admissionDate">Admission date *</label><input id="admissionDate" type="date" required></div>
-            <label class="field"><span>NIOS par upload</span><span><input id="niosUploaded" type="checkbox" style="width:auto"> Haan, upload ho gaya</span></label>
-            <div class="field niosField" hidden><label for="niosUploadDate">NIOS upload date *</label><input id="niosUploadDate" type="date"></div>
-            <div class="field niosField" hidden><label for="niosReference">NIOS reference / enrolment no. *</label><input id="niosReference" maxlength="80" autocomplete="off"></div>
-          </div>
-          <p class="notice warning privacy">Privacy: poora Aadhaar yahan na likhein. MIS mein sirf aakhri 4 ank aur verification status rakha jayega.</p>
-          <div class="actions">
-            <button type="submit" class="primary" id="saveButton">Admission save karein</button>
-            <button type="button" class="danger" id="cancelFormButton">Cancel</button>
-          </div>
-          <p id="formMessage" class="msg" role="status" aria-live="polite"></p>
+      <section class="card" aria-labelledby="searchTitle">
+        <div><h2 id="searchTitle">छात्र आया है? पहले सूची में खोजें</h2>
+        <p class="muted">छात्र और पिता का नाम लिखें। सूची में मिल जाए तो “मेरी सूची में जोड़ें” दबाएँ। न मिले तो उसे नया छात्र जोड़ें।</p></div>
+        <form id="searchForm" class="searchgrid" autocomplete="off">
+          <div class="field"><label for="sName">छात्र का नाम</label><input id="sName" maxlength="80"></div>
+          <div class="field"><label for="sFather">पिता का नाम</label><input id="sFather" maxlength="80"></div>
+          <button class="primary" id="searchButton" type="submit">खोजें</button>
         </form>
+        <p class="msg" id="searchMessage" role="status" aria-live="polite"></p>
+        <div class="results" id="searchResults"></div>
+        <div class="notice" id="newBox" hidden>सूची में नहीं मिला? <button type="button" class="secondary small" id="newButton">इसे नया छात्र जोड़ें</button></div>
       </section>
-    </section>
 
-    <section id="adminView" class="card" hidden>
-      <div class="section-head">
-        <div><h2>Centre-wise admission report</h2><p class="muted">Sirf totals; student-level personal details yahan nahi dikhte.</p></div>
-        <input id="reportSearch" type="search" placeholder="Centre / district / UDISE se khojein" aria-label="Report khojein" style="max-width:320px">
-      </div>
-      <div id="reportTotals" class="stats"></div>
-      <div class="table-wrap"><table id="reportTable"></table></div>
-    </section>
-    <p id="appMessage" class="msg" role="status" aria-live="polite"></p>
+      <section class="card" id="formPanel" hidden aria-labelledby="formTitle">
+        <div><h2 id="formTitle"></h2><p class="muted" id="formMeta"></p></div>
+        <div class="formgrid" id="newFields" hidden>
+          <div class="field"><label for="nName">छात्र का नाम *</label><input id="nName" maxlength="120" autocomplete="off"></div>
+          <div class="field"><label for="nFather">पिता का नाम *</label><input id="nFather" maxlength="120" autocomplete="off"></div>
+          <div class="field"><label for="nMobile">Mobile (अगर हो)</label><input id="nMobile" type="tel" inputmode="numeric" maxlength="14" autocomplete="off"></div>
+        </div>
+        <fieldset class="field">
+          <legend>NIOS में प्रवेश हो गया?</legend>
+          <label class="radio"><input type="radio" name="nios" value="no" checked> अभी नहीं (जानकारी केंद्र के पास है, NIOS पर बाकी)</label>
+          <label class="radio"><input type="radio" name="nios" value="yes"> हाँ, NIOS में प्रवेश हो गया</label>
+        </fieldset>
+        <div class="field" id="enrolField" hidden style="max-width:360px">
+          <label for="enrolment">NIOS enrolment / reference नंबर (अगर हो)</label>
+          <input id="enrolment" maxlength="40" autocomplete="off">
+        </div>
+        <div class="actions" style="justify-content:flex-start">
+          <button class="primary" id="saveButton" type="button">Save करें</button>
+          <button class="plain" id="cancelButton" type="button">रद्द करें</button>
+        </div>
+        <p class="msg" id="formMessage" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card" aria-labelledby="entriesTitle">
+        <div class="section-head">
+          <h2 id="entriesTitle">मेरी सूची — आए हुए छात्र</h2>
+          <div class="actions">
+            <select id="entryFilter" aria-label="सूची छाँटें" style="width:auto">
+              <option value="all">सभी</option><option value="pending">NIOS प्रवेश बाकी</option><option value="done">NIOS प्रवेश हो गया</option>
+            </select>
+            <button class="secondary" type="button" id="entriesExcel">Excel डाउनलोड</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table id="entriesTable"></table></div>
+      </section>
+
+      <section class="card">
+        <details id="listBox">
+          <summary>केंद्र को मिली छात्र सूची (<span id="listCount">0</span>) — इनमें से कौन आया, यहाँ से भी जोड़ सकते हैं</summary>
+          <div class="field" style="margin-top:12px"><label for="listFilter">सूची में खोजें</label><input id="listFilter" placeholder="नाम / पिता का नाम / mobile"></div>
+          <div class="results" id="listResults" style="margin-top:10px"></div>
+        </details>
+      </section>
+    </div>
   </section>
 
-  <footer>
-    <span>Independent Admission MIS · purana mapping system read-only source hai</span>
-    <span><a href="../map/">Purani student list par wapas</a></span>
-  </footer>
+  <!-- Admin -->
+  <section id="adminView" hidden>
+    <div class="wrap" style="padding:0">
+      <div class="card topline">
+        <div><h2>Admin — पूरे प्रदेश की स्थिति</h2><p class="muted">केंद्रों द्वारा भरी गई जानकारी</p></div>
+        <div class="actions">
+          <button class="secondary" type="button" id="adminExcel">सभी छात्र Excel</button>
+          <button class="secondary" type="button" id="pinExcel">केंद्र PIN सूची Excel</button>
+          <button class="plain" type="button" data-logout>Logout</button>
+        </div>
+      </div>
+      <div class="stats" id="adminStats"></div>
+      <p class="msg" id="adminMessage" role="status" aria-live="polite"></p>
+      <section class="card">
+        <h2>ज़िलेवार</h2>
+        <div class="table-wrap"><table id="districtTable"></table></div>
+      </section>
+      <section class="card">
+        <div class="section-head">
+          <h2>केंद्रवार</h2>
+          <input id="centreFilter" placeholder="ज़िला / ब्लॉक / केंद्र / UDISE" aria-label="केंद्र खोजें" style="max-width:320px">
+        </div>
+        <div class="table-wrap"><table id="centreTable"></table></div>
+      </section>
+    </div>
+  </section>
+
+  <footer>यह NIOS registration form नहीं है। यहाँ सिर्फ़ यह दर्ज होता है कि कौन-से छात्र केंद्र पर आए और उनका NIOS में प्रवेश हुआ या बाकी है।</footer>
 </main>
 
 <script>
-// Deploy the separate Apps Script project, then paste its /exec URL here.
 const API_URL = "https://script.google.com/macros/s/AKfycbwvZzCsmYEatFnI4tROHo7YViMjubamlWPn9nRsXuiH9YO7ePXU0C0-Wx2nDkcMLEBg/exec";
 const $ = id => document.getElementById(id);
-const esc = value => String(value == null ? "" : value).replace(/[&<>"']/g, char => ({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-}[char]));
-const fmt = value => Number(value || 0).toLocaleString("en-IN");
-const state = { token:"", role:"", udise:"", centreName:"", students:[], admissions:[], report:[] };
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = v => Number(v || 0).toLocaleString("en-IN");
+const dmy = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v.split("-").reverse().join("-") : (v || "");
+const state = { token:"", role:"", centre:null, entries:[], list:[], results:[], report:[], form:null, admin:false };
 
 async function api(body){
-  if (!API_URL || API_URL.indexOf("PASTE_") === 0) throw new Error("MIS backend URL set nahi hai.");
-  const response = await fetch(API_URL, {
-    method:"POST",
-    headers:{"Content-Type":"text/plain;charset=utf-8"},
-    body:JSON.stringify(body),
-    redirect:"follow",
-    referrerPolicy:"no-referrer"
-  });
-  if (!response.ok) throw new Error("MIS server se jawab nahi mila.");
-  return response.json();
+  let response;
+  try {
+    response = await fetch(API_URL, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify(body), redirect:"follow", referrerPolicy:"no-referrer" });
+  } catch (e) { throw new Error("Server से जवाब नहीं मिला। इंटरनेट देखकर फिर कोशिश करें।"); }
+  if (!response.ok) throw new Error("Server से जवाब नहीं मिला। थोड़ी देर बाद फिर कोशिश करें।");
+  const result = await response.json();
+  if (result.expired) { showLogin(result.error); throw new Error(result.error); }
+  if (!result.ok) throw new Error(result.error || "काम पूरा नहीं हुआ।");
+  return result;
 }
+function say(el, text, kind){ el.className = "msg" + (kind ? " " + kind : ""); el.textContent = text || ""; }
+async function busy(button, fn){ button.disabled = true; try { return await fn(); } finally { button.disabled = false; } }
 
-function message(element, text, kind){
-  element.className = "msg" + (kind ? " " + kind : "");
-  element.textContent = text || "";
-}
-
-function setLoginMessage(text, kind){
-  message($("loginMessage"), text, kind);
-}
-
-function localToday(){
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
-
-function updateLoginType(){
-  const admin = $("loginType").value === "admin";
+// ---------- login ----------
+function setLoginMode(admin){
+  state.admin = admin;
+  $("loginTitle").textContent = admin ? "Admin login" : "केंद्र login";
   $("userField").hidden = admin;
-  $("userId").required = !admin;
-  $("userId").value = "";
-  $("userId").placeholder = admin ? "" : "11 digit UDISE";
-  $("passwordLabel").textContent = admin ? "Admin password" : "Password (same UDISE code)";
+  $("passwordLabel").textContent = admin ? "Admin password" : "PIN (6 अंक)";
+  $("password").inputMode = admin ? "text" : "numeric";
+  $("loginSwitch").textContent = admin ? "केंद्र login" : "Admin login";
+  $("password").value = ""; say($("loginMessage"), "");
 }
-
-async function signIn(){
-  const admin = $("loginType").value === "admin";
-  const userId = $("userId").value.trim();
-  const password = $("password").value;
-  if (!admin && !userId) return setLoginMessage("Centre UDISE bharein.", "err");
-  if (!password) return setLoginMessage("MIS password bharein.", "err");
-  $("loginButton").disabled = true;
-  setLoginMessage("Login check ho raha hai…");
-  try{
-    const result = await api({
-      action:admin ? "adminLogin" : "login",
-      userId:userId,
-      password:password
-    });
-    if (!result.ok) throw new Error(result.error || "Login nahi ho saka.");
-    state.token = result.token;
-    state.role = result.role;
-    state.udise = result.udise || "";
-    state.centreName = result.centreName || "";
-    $("password").value = "";
-    $("loginView").hidden = true;
-    $("appView").hidden = false;
-    if (state.role === "admin") await loadReport();
-    else await loadCentre();
-  }catch(error){
-    setLoginMessage(error.message || "Login nahi ho saka.", "err");
-  }finally{
-    $("loginButton").disabled = false;
-  }
-}
-
-async function loadCentre(){
-  $("centreView").hidden = false;
-  $("adminView").hidden = true;
-  $("accountTitle").textContent = state.centreName || "Centre Admission MIS";
-  $("accountMeta").textContent = "Centre UDISE " + state.udise;
-  try{
-    const [studentResult, admissionResult] = await Promise.all([
-      api({action:"students", token:state.token}),
-      api({action:"admissions", token:state.token})
-    ]);
-    state.students = studentResult.students || [];
-    state.admissions = admissionResult.admissions || [];
-    renderCentreStats();
-    renderStudents();
-    renderAdmissions();
-    return true;
-  }catch(error){
-    message($("appMessage"), error.message || "Data load nahi hua.", "err");
-    return false;
-  }
-}
-
-function renderCentreStats(){
-  const total = state.admissions.length;
-  const mapped = state.admissions.filter(item => item.recordType === "mapped").length;
-  const fresh = total - mapped;
-  const uploaded = state.admissions.filter(item => item.niosUploaded).length;
-  const pending = total - uploaded;
-  $("centreStats").innerHTML = [
-    ["Kul admissions",total],["Mapped list se",mapped],["New entries",fresh],
-    ["NIOS par uploaded",uploaded],["NIOS pending",pending]
-  ].map(([label,value]) => `<div class="stat"><span>${esc(label)}</span><b>${fmt(value)}</b></div>`).join("");
-}
-
-function renderStudents(){
-  const query = $("studentSearch").value.trim().toLocaleLowerCase();
-  const results = state.students.filter(student => [
-    student.name,student.mobile,student.pen,student.fatherName,student.motherName,
-    student.lastSchoolName
-  ].some(value => String(value || "").toLocaleLowerCase().includes(query)));
-  $("studentCount").textContent = `${fmt(results.length)} students`;
-  $("studentResults").innerHTML = results.length
-    ? results.map((student,index) => {
-        const existing = state.admissions.find(item => item.recordType === "mapped" && item.studentPen === student.pen);
-        const label = existing ? "Entry update karein" : "Admission confirm karein";
-        return `<article class="student">
-          <div><b>${esc(student.name || "(naam nahi)")}</b>
-            <small>PEN: ${esc(student.pen)} · Mobile: ${esc(student.mobile || "—")}</small>
-            <small>Father: ${esc(student.fatherName || "—")} · School: ${esc(student.lastSchoolName || "—")}</small>
-            ${existing ? `<small>Admission: Class ${esc(existing.admissionClass)} · NIOS: ${existing.niosUploaded ? "Uploaded" : "Pending"}</small>` : ""}
-          </div>
-          <button type="button" class="secondary" data-student-index="${index}">${label}</button>
-        </article>`;
-      }).join("")
-    : `<p class="notice">Is search se koi mapped student nahi mila. Nayi entry ke liye “New admission” chunein.</p>`;
-  const buttons = $("studentResults").querySelectorAll("[data-student-index]");
-  buttons.forEach(button => button.addEventListener("click", () => {
-    const student = results[Number(button.dataset.studentIndex)];
-    const existing = state.admissions.find(item => item.recordType === "mapped" && item.studentPen === student.pen);
-    openAdmissionForm("mapped",student,existing);
-  }));
-}
-
-function renderAdmissions(){
-  const rows = state.admissions;
-  $("recordsTable").innerHTML = `<thead><tr><th>Student</th><th>Type</th><th>Class</th><th>Admission date</th><th>NIOS status</th><th></th></tr></thead><tbody>` +
-    (rows.length ? rows.map((item,index) => `<tr>
-      <td>${esc(item.studentName)}<br><small>${item.recordType === "mapped" ? "PEN " + esc(item.studentPen) : "New admission"}</small></td>
-      <td>${item.recordType === "mapped" ? "Mapped" : "New"}</td>
-      <td>${esc(item.admissionClass)}</td>
-      <td>${esc(item.admissionDate)}</td>
-      <td><span class="pill ${item.niosUploaded ? "" : "pending"}">${item.niosUploaded ? "Uploaded" : "Pending"}</span></td>
-      <td><button type="button" class="secondary" data-record-index="${index}">Update</button></td>
-    </tr>`).join("") : `<tr><td colspan="6">Abhi koi admission entry nahi hai.</td></tr>`) +
-    `</tbody>`;
-  $("recordsTable").querySelectorAll("[data-record-index]").forEach(button => button.addEventListener("click", () => {
-    const item = state.admissions[Number(button.dataset.recordIndex)];
-    if (item.recordType === "mapped") {
-      const student = state.students.find(candidate => candidate.pen === item.studentPen);
-      if (!student) return message($("appMessage"), "Mapped student source list mein ab nahi mila.", "err");
-      openAdmissionForm("mapped",student,item);
-    } else {
-      openAdmissionForm("new",item,item);
-    }
-  }));
-}
-
-function openAdmissionForm(type, student, existing){
-  $("recordType").value = type;
-  $("recordId").value = existing ? existing.id : "";
-  $("studentPen").value = type === "mapped" ? student.pen : "";
-  $("formTitle").textContent = existing ? "Admission entry update karein" : "Admission confirm karein";
-  $("newStudentFields").hidden = type !== "new";
-  $("mappedClassField").hidden = type !== "mapped";
-  $("mappedStudentFields").hidden = type !== "mapped";
-  $("selectedStudentMeta").textContent = type === "mapped"
-    ? `${student.name} · PEN ${student.pen}`
-    : "Naya student record";
-  $("mappedStudentFields").textContent = type === "mapped"
-    ? `Student: ${student.name} · Father: ${student.fatherName || "—"} · Mother: ${student.motherName || "—"} · Last school: ${student.lastSchoolName || "—"}`
-    : "";
-  $("studentName").value = type === "new" && existing ? existing.studentName : "";
-  $("fatherName").value = type === "new" && existing ? existing.fatherName : "";
-  $("motherName").value = type === "new" && existing ? existing.motherName : "";
-  $("lastSchoolName").value = type === "new" && existing ? existing.lastSchoolName : "";
-  $("mobile").value = existing ? existing.mobile : (type === "mapped" ? student.mobile : "");
-  $("mappedAdmissionClass").value = existing ? existing.admissionClass : "";
-  $("admissionClass").value = existing ? existing.admissionClass : "";
-  $("aadhaarLast4").value = existing ? existing.aadhaarLast4 : "";
-  $("aadhaarVerified").checked = !!(existing && existing.aadhaarVerified);
-  $("admissionDate").value = existing ? existing.admissionDate : localToday();
-  $("niosUploaded").checked = !!(existing && existing.niosUploaded);
-  $("niosUploadDate").value = existing ? existing.niosUploadDate : "";
-  $("niosReference").value = existing ? existing.niosReference : "";
-  $("newStudentFields").querySelectorAll("input,select").forEach(field => field.required = type === "new");
-  $("mappedAdmissionClass").required = type === "mapped";
-  syncNiosFields();
-  message($("formMessage"),"");
-  $("admissionFormPanel").hidden = false;
-  $("admissionFormPanel").scrollIntoView({behavior:"smooth",block:"start"});
-}
-
-function syncNiosFields(){
-  const uploaded = $("niosUploaded").checked;
-  document.querySelectorAll(".niosField").forEach(field => field.hidden = !uploaded);
-  $("niosUploadDate").required = uploaded;
-  $("niosReference").required = uploaded;
-}
-
-async function saveAdmission(event){
-  event.preventDefault();
-  const type = $("recordType").value;
-  const admissionClass = type === "mapped" ? $("mappedAdmissionClass").value : $("admissionClass").value;
-  const record = {
-    recordType:type,
-    recordId:$("recordId").value,
-    studentPen:$("studentPen").value,
-    studentName:$("studentName").value.trim(),
-    fatherName:$("fatherName").value.trim(),
-    motherName:$("motherName").value.trim(),
-    lastSchoolName:$("lastSchoolName").value.trim(),
-    admissionClass:admissionClass,
-    mobile:$("mobile").value.trim(),
-    aadhaarLast4:$("aadhaarLast4").value.trim(),
-    aadhaarVerified:$("aadhaarVerified").checked,
-    admissionDate:$("admissionDate").value,
-    niosUploaded:$("niosUploaded").checked,
-    niosUploadDate:$("niosUploadDate").value,
-    niosReference:$("niosReference").value.trim()
-  };
-  $("saveButton").disabled = true;
-  message($("formMessage"),"Admission save ho raha hai…");
-  try{
-    const result = await api({action:"saveAdmission",token:state.token,record:record});
-    if (!result.ok) throw new Error(result.error || "Admission save nahi hua.");
-    $("admissionFormPanel").hidden = true;
-    const refreshed = await loadCentre();
-    if (refreshed) {
-      message($("appMessage"),result.warning || "Admission MIS mein save ho gaya. Purani mapping sheet mein koi badlav nahi hua.","ok");
-    }
-  }catch(error){
-    message($("formMessage"),error.message || "Admission save nahi hua.","err");
-  }finally{
-    $("saveButton").disabled = false;
-  }
-}
-
-async function loadReport(){
-  $("centreView").hidden = true;
-  $("adminView").hidden = false;
-  $("accountTitle").textContent = "MIS Admin";
-  $("accountMeta").textContent = "Centre-wise totals only";
-  try{
-    const result = await api({action:"report",token:state.token});
-    state.report = result.centres || [];
-    renderReport();
-  }catch(error){
-    message($("appMessage"),error.message || "Report load nahi hua.","err");
-  }
-}
-
-function renderReport(){
-  const q = $("reportSearch").value.trim().toLocaleLowerCase();
-  const filtered = state.report.filter(row => [row.udise,row.name,row.district,row.block]
-    .some(value => String(value || "").toLocaleLowerCase().includes(q)));
-  const total = key => state.report.reduce((sum,row) => sum + Number(row[key] || 0),0);
-  $("reportTotals").innerHTML = [
-    ["Total admissions",total("total")],["Mapped list",total("mapped")],
-    ["New entries",total("new")],["NIOS uploaded",total("niosUploaded")],
-    ["NIOS pending",total("niosPending")]
-  ].map(([label,value]) => `<div class="stat"><span>${esc(label)}</span><b>${fmt(value)}</b></div>`).join("");
-  $("reportTable").innerHTML = `<thead><tr><th>District</th><th>Block</th><th>Centre</th><th>UDISE</th><th>Total</th><th>Mapped</th><th>New</th><th>NIOS uploaded</th><th>Pending</th></tr></thead><tbody>` +
-    (filtered.length ? filtered.map(row => `<tr><td>${esc(row.district)}</td><td>${esc(row.block)}</td><td>${esc(row.name)}</td><td>${esc(row.udise)}</td><td>${fmt(row.total)}</td><td>${fmt(row.mapped)}</td><td>${fmt(row.new)}</td><td>${fmt(row.niosUploaded)}</td><td>${fmt(row.niosPending)}</td></tr>`).join("") :
-      `<tr><td colspan="9">Koi centre nahi mila.</td></tr>`) + `</tbody>`;
-}
-
-async function logout(){
-  let revoked = false;
-  if (state.token) {
-    try {
-      const result = await api({action:"logout",token:state.token});
-      revoked = !!result.ok;
-    } catch (error) {
-      revoked = false;
-    }
-  }
-  state.token = "";
-  state.role = "";
-  state.udise = "";
-  state.centreName = "";
-  state.students = [];
-  state.admissions = [];
-  state.report = [];
+function showLogin(text){
+  state.token = ""; state.role = "";
+  $("centreView").hidden = true; $("adminView").hidden = true; $("loginView").hidden = false;
   $("password").value = "";
-  $("userId").value = "";
-  $("appView").hidden = true;
-  $("loginView").hidden = false;
-  $("admissionFormPanel").hidden = true;
-  setLoginMessage(revoked ? "Logout ho gaya." : "Browser logout ho gaya; server session expire hone tak valid reh sakta hai.",revoked ? "ok" : "err");
-  message($("appMessage"),"");
+  say($("loginMessage"), text || "", text ? "err" : "");
+}
+async function signIn(){
+  const userId = $("userId").value.trim(), password = $("password").value.trim();
+  if (!state.admin && !/^\d{10,11}$/.test(userId)) return say($("loginMessage"), "11 अंकों का UDISE code लिखें।", "err");
+  if (!password) return say($("loginMessage"), state.admin ? "Password लिखें।" : "PIN लिखें।", "err");
+  say($("loginMessage"), "जाँच हो रही है…");
+  await busy($("loginButton"), async () => {
+    try {
+      const r = await api(state.admin ? {action:"adminLogin", password} : {action:"login", userId, password});
+      state.token = r.token; state.role = r.role; state.centre = r.centre || null;
+      $("password").value = ""; say($("loginMessage"), "");
+      $("loginView").hidden = true;
+      if (r.role === "admin") await loadAdmin(); else await loadCentre();
+    } catch (e) { if (!state.token) say($("loginMessage"), e.message, "err"); }
+  });
+}
+async function logout(){
+  const token = state.token;
+  showLogin(""); say($("loginMessage"), "Logout हो गया।", "ok");
+  if (token) api({action:"logout", token}).catch(() => {});
 }
 
-$("loginType").addEventListener("change",updateLoginType);
-$("loginButton").addEventListener("click",signIn);
-$("password").addEventListener("keydown",event => { if(event.key === "Enter") signIn(); });
-$("logoutButton").addEventListener("click",logout);
-$("studentSearch").addEventListener("input",renderStudents);
-$("newAdmissionButton").addEventListener("click",() => openAdmissionForm("new",null,null));
-$("admissionForm").addEventListener("submit",saveAdmission);
-$("cancelFormButton").addEventListener("click",() => { $("admissionFormPanel").hidden = true; });
-$("niosUploaded").addEventListener("change",syncNiosFields);
-$("reportSearch").addEventListener("input",renderReport);
-$("tabs").addEventListener("click",event => {
-  const button = event.target.closest("[data-panel]");
-  if (!button) return;
-  $("tabs").querySelectorAll("button").forEach(item => item.setAttribute("aria-selected",String(item === button)));
-  ["existingPanel","newPanel","recordsPanel"].forEach(id => $(id).hidden = id !== button.dataset.panel);
-  $("admissionFormPanel").hidden = true;
-  message($("appMessage"),"");
+// ---------- centre ----------
+async function loadCentre(){
+  const c = state.centre;
+  $("centreView").hidden = false;
+  $("centreTitle").textContent = c.name;
+  $("centreMeta").textContent = `UDISE ${c.udise} · ${c.block}, ${c.district}` + (c.ai ? ` · NIOS AI ${c.ai}` : "");
+  say($("appMessage"), "सूची लाई जा रही है…");
+  try {
+    const r = await api({action:"home", token:state.token});
+    state.entries = r.entries; state.list = r.list;
+    say($("appMessage"), "");
+  } catch (e) { say($("appMessage"), e.message, "err"); }
+  renderCentre();
+}
+function renderCentre(){
+  const e = state.entries, done = e.filter(x => x.nios).length, list = e.filter(x => x.type === "List").length;
+  $("centreStats").innerHTML = [
+    ["कुल आए छात्र", e.length, ""], ["सूची वाले", list, ""], ["नए", e.length - list, ""],
+    ["NIOS में प्रवेश हो गया", done, "ok"], ["NIOS प्रवेश बाकी", e.length - done, "warn"]
+  ].map(([l, v, k]) => `<div class="stat ${k}"><span>${l}</span><b>${fmt(v)}</b></div>`).join("");
+  renderEntries(); renderList();
+}
+function studentCard(s, i, group){
+  const where = s.own ? "आपके केंद्र की सूची" : `सूची: ${esc(s.listedName)}`;
+  let action;
+  if (s.addedByMe) action = `<span class="pill done">आपकी सूची में है</span>`;
+  else if (s.addedBy) action = `<span class="pill pending">पहले से ${esc(s.addedBy)} की सूची में</span>`;
+  else action = `<button type="button" class="secondary" data-add="${group}:${i}">मेरी सूची में जोड़ें</button>`;
+  return `<article class="student"><div>
+      <b>${esc(s.name)}</b>${s.own ? `<span class="tag">आपका केंद्र</span>` : ""}
+      <small>पिता: ${esc(s.father || "—")} · माता: ${esc(s.mother || "—")} · Mobile: ${esc(s.mobile || "—")}</small>
+      <small>पिछला स्कूल: ${esc(s.school || "—")} · ${esc(s.block)}, ${esc(s.district)}</small>
+      <small>${where} · PEN ${esc(s.pen)}</small>
+    </div>${action}</article>`;
+}
+async function search(event){
+  event.preventDefault();
+  const name = $("sName").value.trim(), father = $("sFather").value.trim();
+  $("formPanel").hidden = true;
+  if (name.length < 2 || father.length < 2) { $("newBox").hidden = true; return say($("searchMessage"), "छात्र और पिता दोनों का नाम लिखें।", "err"); }
+  say($("searchMessage"), "सूची में खोज रहे हैं…"); $("searchResults").innerHTML = "";
+  await busy($("searchButton"), async () => {
+    try {
+      const r = await api({action:"search", token:state.token, name, father});
+      state.results = r.students;
+      $("searchResults").innerHTML = r.students.map((s, i) => studentCard(s, i, "r")).join("");
+      say($("searchMessage"), r.total ? (r.total > r.students.length
+        ? `${fmt(r.total)} छात्र मिले, पहले ${r.students.length} दिखाए गए। नाम थोड़ा और पूरा लिखें।`
+        : `${fmt(r.total)} छात्र मिले।`) : "सूची में इस नाम और पिता के नाम का कोई छात्र नहीं मिला।", r.total ? "ok" : "");
+      $("newBox").hidden = false;
+    } catch (e) { say($("searchMessage"), e.message, "err"); }
+  });
+}
+function openForm(form){
+  state.form = form;
+  const isNew = form.mode === "new";
+  $("newFields").hidden = !isNew;
+  if (form.mode === "list") { $("formTitle").textContent = "सूची वाले छात्र को अपनी सूची में जोड़ें"; $("formMeta").textContent = `${form.student.name} · पिता ${form.student.father} · PEN ${form.student.pen}`; }
+  if (isNew) { $("formTitle").textContent = "नया छात्र जोड़ें (जो सूची में नहीं है)"; $("formMeta").textContent = "नाम और पिता का नाम ज़रूरी है।"; $("nName").value = $("sName").value.trim(); $("nFather").value = $("sFather").value.trim(); $("nMobile").value = ""; }
+  if (form.mode === "update") { $("formTitle").textContent = "NIOS प्रवेश की स्थिति बदलें"; $("formMeta").textContent = `${form.entry.name} · पिता ${form.entry.father}`; }
+  const yes = form.mode === "update" ? (form.preset ?? form.entry.nios) : false;
+  document.querySelector(`input[name=nios][value=${yes ? "yes" : "no"}]`).checked = true;
+  $("enrolment").value = form.mode === "update" ? (form.entry.enrolment || "") : "";
+  syncEnrol(); say($("formMessage"), "");
+  $("formPanel").hidden = false;
+  $("formPanel").scrollIntoView({behavior:"smooth", block:"start"});
+  (isNew ? $("nName") : document.querySelector("input[name=nios]:checked")).focus({preventScroll:true});
+}
+function syncEnrol(){ $("enrolField").hidden = document.querySelector("input[name=nios]:checked").value !== "yes"; }
+async function save(){
+  const f = state.form; if (!f) return;
+  const nios = document.querySelector("input[name=nios]:checked").value === "yes";
+  const enrolment = $("enrolment").value.trim();
+  let body;
+  if (f.mode === "list") body = {action:"add", pen:f.student.pen, nios, enrolment};
+  if (f.mode === "new") {
+    body = {action:"add", name:$("nName").value.trim(), father:$("nFather").value.trim(), mobile:$("nMobile").value.trim(), nios, enrolment};
+    if (body.name.length < 2 || body.father.length < 2) return say($("formMessage"), "छात्र और पिता का नाम लिखें।", "err");
+  }
+  if (f.mode === "update") body = {action:"update", id:f.entry.id, nios, enrolment};
+  body.token = state.token;
+  say($("formMessage"), "Save हो रहा है…");
+  await busy($("saveButton"), async () => {
+    try {
+      const r = await api(body);
+      if (f.mode === "update") state.entries = state.entries.map(x => x.id === r.entry.id ? r.entry : x);
+      else {
+        state.entries.unshift(r.entry);
+        const mark = s => { if (s.pen && s.pen === r.entry.pen) { s.addedByMe = true; s.addedBy = ""; } };
+        state.list.forEach(mark); state.results.forEach(mark);
+        $("searchResults").innerHTML = state.results.map((s, i) => studentCard(s, i, "r")).join("");
+      }
+      $("formPanel").hidden = true; renderCentre();
+      say($("appMessage"), f.mode === "update" ? `${r.entry.name} की स्थिति बदल दी गई।` : `${r.entry.name} आपकी सूची में जुड़ गया।`, "ok");
+      if (f.mode !== "update") { $("newBox").hidden = true; }
+      $("entriesTitle").scrollIntoView({behavior:"smooth", block:"start"});
+    } catch (e) { say($("formMessage"), e.message, "err"); }
+  });
+}
+function renderEntries(){
+  const filter = $("entryFilter").value;
+  const rows = state.entries.filter(x => filter === "all" || (filter === "done") === x.nios);
+  $("entriesTable").innerHTML = `<thead><tr><th>#</th><th>छात्र</th><th>प्रकार</th><th>आया</th><th>NIOS प्रवेश</th><th></th></tr></thead><tbody>` +
+    (rows.length ? rows.map((x, i) => `<tr>
+      <td>${i + 1}</td>
+      <td><b>${esc(x.name)}</b><small>पिता: ${esc(x.father)}${x.mobile ? " · " + esc(x.mobile) : ""}</small></td>
+      <td>${x.type === "List" ? "सूची वाला" : "नया"}${x.type === "List" && x.listedUdise !== state.centre.udise ? `<small>${esc(x.listedName)}</small>` : ""}</td>
+      <td>${esc(dmy(x.addedOn))}</td>
+      <td>${x.nios ? `<span class="pill done">हो गया</span><small>${esc(dmy(x.niosOn))}${x.enrolment ? " · " + esc(x.enrolment) : ""}</small>` : `<span class="pill pending">बाकी</span>`}</td>
+      <td><div class="rowbtns">${x.nios ? `<button type="button" class="secondary small" data-edit="${esc(x.id)}">बदलें</button>` : `<button type="button" class="primary small" data-done="${esc(x.id)}">NIOS प्रवेश हो गया</button>`}
+        <button type="button" class="plain small" data-remove="${esc(x.id)}">हटाएँ</button></div></td>
+    </tr>`).join("") : `<tr><td colspan="6">${state.entries.length ? "इस छँटाई में कोई छात्र नहीं।" : "अभी तक कोई छात्र नहीं जोड़ा गया। ऊपर नाम और पिता का नाम लिखकर खोजें।"}</td></tr>`) + `</tbody>`;
+}
+function renderList(){
+  const q = $("listFilter").value.trim().toLowerCase();
+  const rows = state.list.filter(s => !q || [s.name, s.father, s.mobile].some(v => String(v || "").toLowerCase().includes(q)));
+  $("listCount").textContent = fmt(state.list.length);
+  $("listResults").innerHTML = rows.slice(0, 200).map(s => studentCard(s, state.list.indexOf(s), "l")).join("") +
+    (rows.length > 200 ? `<p class="muted">पहले 200 दिखाए गए। ऊपर खोज बॉक्स में नाम लिखें।</p>` : "") +
+    (!state.list.length ? `<p class="muted">आपके केंद्र को अभी कोई छात्र नहीं मिला है।</p>` : "");
+}
+async function removeEntry(id){
+  const x = state.entries.find(e => e.id === id); if (!x) return;
+  if (!confirm(`${x.name} (पिता ${x.father}) को अपनी सूची से हटाना है?`)) return;
+  try {
+    await api({action:"remove", token:state.token, id});
+    state.entries = state.entries.filter(e => e.id !== id);
+    [...state.list, ...state.results].forEach(s => { if (s.pen && s.pen === x.pen) s.addedByMe = false; });
+    $("searchResults").innerHTML = state.results.map((s, i) => studentCard(s, i, "r")).join("");
+    renderCentre(); say($("appMessage"), `${x.name} को सूची से हटा दिया गया।`, "ok");
+  } catch (e) { say($("appMessage"), e.message, "err"); }
+}
+
+// ---------- Excel ----------
+function writeExcel(sheets, name){
+  if (!window.XLSX) return alertMsg("Excel की फ़ाइल अभी तैयार नहीं हुई, पेज दोबारा खोलें।");
+  const wb = XLSX.utils.book_new();
+  sheets.forEach(([title, rows]) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = rows[0].map((h, i) => ({wch: Math.min(40, Math.max(String(h).length + 2, ...rows.slice(1, 300).map(r => String(r[i] ?? "").length + 1)))}));
+    XLSX.utils.book_append_sheet(wb, ws, title);
+  });
+  XLSX.writeFile(wb, name.replace(/[\/:*?"<>|]+/g, " "));
+}
+function alertMsg(text){ say(state.role === "admin" ? $("adminMessage") : $("appMessage"), text, "err"); }
+const ENTRY_HEAD = ["क्रम", "छात्र का नाम", "पिता का नाम", "Mobile", "प्रकार", "PEN", "सूची का केंद्र", "आया (तिथि)", "NIOS प्रवेश", "NIOS प्रवेश तिथि", "Enrolment / Reference"];
+const entryRow = (x, i) => [i + 1, x.name, x.father, x.mobile, x.type === "List" ? "सूची वाला" : "नया", x.pen, x.listedName, dmy(x.addedOn), x.nios ? "हो गया" : "बाकी", dmy(x.niosOn), x.enrolment];
+function centreExcel(){
+  const c = state.centre;
+  writeExcel([["आए हुए छात्र", [ENTRY_HEAD, ...state.entries.map(entryRow)]]], `NIOS MIS - ${c.name} - ${c.udise}.xlsx`);
+}
+
+// ---------- admin ----------
+async function loadAdmin(){
+  $("adminView").hidden = false;
+  say($("adminMessage"), "रिपोर्ट लाई जा रही है…");
+  try { state.report = (await api({action:"report", token:state.token})).centres; say($("adminMessage"), ""); }
+  catch (e) { say($("adminMessage"), e.message, "err"); }
+  renderAdmin();
+}
+function sum(rows, k){ return rows.reduce((a, r) => a + Number(r[k] || 0), 0); }
+function renderAdmin(){
+  const r = state.report, active = r.filter(c => c.total > 0).length;
+  $("adminStats").innerHTML = [
+    ["केंद्र जिन्होंने entry की", `${fmt(active)} / ${fmt(r.length)}`, ""], ["कुल आए छात्र", fmt(sum(r, "total")), ""],
+    ["सूची वाले", fmt(sum(r, "list")), ""], ["नए", fmt(sum(r, "fresh")), ""],
+    ["NIOS में प्रवेश हो गया", fmt(sum(r, "nios")), "ok"], ["NIOS प्रवेश बाकी", fmt(sum(r, "pending")), "warn"]
+  ].map(([l, v, k]) => `<div class="stat ${k}"><span>${l}</span><b>${v}</b></div>`).join("");
+  const districts = new Map();
+  r.forEach(c => { const d = districts.get(c.district) || {district:c.district, centres:0, active:0, total:0, list:0, fresh:0, nios:0, pending:0};
+    d.centres++; if (c.total) d.active++; ["total","list","fresh","nios","pending"].forEach(k => d[k] += c[k]); districts.set(c.district, d); });
+  const drows = [...districts.values()].sort((a, b) => b.total - a.total || a.district.localeCompare(b.district));
+  const nums = ["total","list","fresh","nios","pending"];
+  $("districtTable").innerHTML = `<thead><tr><th>ज़िला</th><th class="num">केंद्र</th><th class="num">entry वाले केंद्र</th><th class="num">कुल आए</th><th class="num">सूची वाले</th><th class="num">नए</th><th class="num">NIOS हो गया</th><th class="num">बाकी</th></tr></thead><tbody>` +
+    drows.map(d => `<tr><td>${esc(d.district)}</td><td class="num">${fmt(d.centres)}</td><td class="num">${fmt(d.active)}</td>${nums.map(k => `<td class="num">${fmt(d[k])}</td>`).join("")}</tr>`).join("") + `</tbody>`;
+  renderCentres();
+}
+function renderCentres(){
+  const q = $("centreFilter").value.trim().toLowerCase();
+  const rows = state.report.filter(c => !q || [c.district, c.block, c.name, c.udise].some(v => String(v || "").toLowerCase().includes(q)))
+    .sort((a, b) => b.total - a.total || a.district.localeCompare(b.district) || a.name.localeCompare(b.name));
+  $("centreTable").innerHTML = `<thead><tr><th>ज़िला</th><th>ब्लॉक</th><th>केंद्र</th><th>UDISE</th><th class="num">कुल आए</th><th class="num">सूची वाले</th><th class="num">नए</th><th class="num">NIOS हो गया</th><th class="num">बाकी</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(c => `<tr><td>${esc(c.district)}</td><td>${esc(c.block)}</td><td>${esc(c.name)}</td><td>${esc(c.udise)}</td>${["total","list","fresh","nios","pending"].map(k => `<td class="num">${fmt(c[k])}</td>`).join("")}</tr>`).join("")
+      : `<tr><td colspan="9">कोई केंद्र नहीं मिला।</td></tr>`) + `</tbody>`;
+}
+async function adminExcel(button){
+  await busy(button, async () => {
+    try {
+      const entries = (await api({action:"entries", token:state.token})).entries;
+      const head = ["ज़िला", "ब्लॉक", "केंद्र", "केंद्र UDISE", ...ENTRY_HEAD];
+      const rows = entries.sort((a, b) => a.district.localeCompare(b.district) || a.centreName.localeCompare(b.centreName))
+        .map((x, i) => [x.district, x.block, x.centreName, x.udise, ...entryRow(x, i)]);
+      const crow = c => [c.district, c.block, c.name, c.udise, c.ai, c.total, c.list, c.fresh, c.nios, c.pending];
+      writeExcel([
+        ["सभी छात्र", [head, ...rows]],
+        ["केंद्रवार", [["ज़िला","ब्लॉक","केंद्र","UDISE","NIOS AI","कुल आए","सूची वाले","नए","NIOS हो गया","बाकी"], ...state.report.map(crow)]]
+      ], `NIOS MIS - सभी छात्र - ${entries.length}.xlsx`);
+    } catch (e) { say($("adminMessage"), e.message, "err"); }
+  });
+}
+async function pinExcel(button){
+  await busy(button, async () => {
+    try {
+      const pins = (await api({action:"pins", token:state.token})).pins
+        .sort((a, b) => a.district.localeCompare(b.district) || a.block.localeCompare(b.block) || a.name.localeCompare(b.name));
+      writeExcel([["केंद्र PIN", [["ज़िला","ब्लॉक","केंद्र UDISE (User ID)","केंद्र","NIOS AI","PIN"], ...pins.map(p => [p.district, p.block, p.udise, p.name, p.ai, p.pin])]]],
+        `NIOS MIS - केंद्र PIN - ${pins.length}.xlsx`);
+      say($("adminMessage"), "PIN सूची गोपनीय है, सिर्फ़ उसी केंद्र को उसका PIN भेजें।", "ok");
+    } catch (e) { say($("adminMessage"), e.message, "err"); }
+  });
+}
+
+// ---------- events ----------
+$("loginButton").addEventListener("click", signIn);
+$("password").addEventListener("keydown", e => { if (e.key === "Enter") signIn(); });
+$("userId").addEventListener("keydown", e => { if (e.key === "Enter") $("password").focus(); });
+$("loginSwitch").addEventListener("click", () => setLoginMode(!state.admin));
+document.querySelectorAll("[data-logout]").forEach(b => b.addEventListener("click", logout));
+$("searchForm").addEventListener("submit", search);
+$("newButton").addEventListener("click", () => openForm({mode:"new"}));
+document.querySelectorAll("input[name=nios]").forEach(r => r.addEventListener("change", syncEnrol));
+$("saveButton").addEventListener("click", save);
+$("cancelButton").addEventListener("click", () => { $("formPanel").hidden = true; });
+$("entryFilter").addEventListener("change", renderEntries);
+$("listFilter").addEventListener("input", renderList);
+$("entriesExcel").addEventListener("click", centreExcel);
+$("centreFilter").addEventListener("input", renderCentres);
+$("adminExcel").addEventListener("click", e => adminExcel(e.currentTarget));
+$("pinExcel").addEventListener("click", e => pinExcel(e.currentTarget));
+document.addEventListener("click", e => {
+  const add = e.target.closest("[data-add]"), done = e.target.closest("[data-done]"), edit = e.target.closest("[data-edit]"), rm = e.target.closest("[data-remove]");
+  if (add) { const [g, i] = add.dataset.add.split(":"); openForm({mode:"list", student:(g === "r" ? state.results : state.list)[Number(i)]}); }
+  if (done) openForm({mode:"update", entry:state.entries.find(x => x.id === done.dataset.done), preset:true});
+  if (edit) openForm({mode:"update", entry:state.entries.find(x => x.id === edit.dataset.edit)});
+  if (rm) removeEntry(rm.dataset.remove);
 });
-updateLoginType();
+setLoginMode(false);
 </script>
 </body>
 </html>

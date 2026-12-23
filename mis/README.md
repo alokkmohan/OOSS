@@ -1,71 +1,67 @@
-# Independent NIOS Admission MIS
+# NIOS Admission MIS
 
-This feature lives at `/mis/` and has its own Apps Script backend and private
-spreadsheet. It does not edit the existing `/map/` page, its Apps Script
-project, or its source spreadsheet. The existing `All Student Data` tab is
-read-only and is used only to find students already mapped to a centre.
+A small tracker for government NIOS centres in Uttar Pradesh. When a student comes
+to a centre, the centre records it here and marks whether the student's NIOS
+admission is done or still pending. It is **not** a NIOS registration form, so the
+form asks only for what the counts need.
 
-The MIS supports:
+What it counts, per centre, district and state:
 
-- Centre sign-in using its UDISE code as both user ID and password.
-- Search of that centre's mapped students by name, mobile, PEN, or parent name.
-- Admission confirmation for a mapped student and separate new-student entry.
-- Class 10/12, mobile, previous school, admission date, NIOS upload date and
-  reference, plus Aadhaar last four digits and a verification flag.
-- An admin-only, centre-wise aggregate report; it does not return student
-  details to the admin report page.
+- students who came (कुल आए);
+- of them, students from the mapped list (सूची वाले) and new students (नए);
+- NIOS admission done (हो गया) and pending (बाकी).
 
-## Important privacy boundary
+## How a centre uses it
 
-Do not store a full Aadhaar number in this application. The MIS only accepts
-the last four digits and a verification flag. The MIS spreadsheet is created
-separately and is private to the account that runs `setupMisStore()`. Do not
-share it with centres or publish it.
+1. Log in with the centre's UDISE code and its 6-digit PIN.
+2. Type the student's name and father's name and search. The search covers the
+   whole mapped list (map sheet → `All Student Data`), so a student mapped to
+   another centre is found too; the centre's own students are listed first.
+3. If the student is found, press "मेरी सूची में जोड़ें". If not, add them as a new
+   student (name and father's name required, mobile optional).
+4. Choose whether the NIOS admission is done. Later, press "NIOS प्रवेश हो गया" in
+   the centre's list to update it. Entries can also be removed.
 
-The legacy source spreadsheet is left untouched. Its existing sharing settings
-are a separate privacy concern; this MIS does not make that source private or
-repair the old UDISE-as-password login.
+Rules the backend enforces:
 
-Centre UDISE codes are not secret. Using UDISE as the password is convenient
-for schools, but it does **not** prevent another person who knows a centre's
-code from signing in, viewing that centre's MIS records, or submitting entries.
-The MIS stores only Aadhaar's last four digits, but the other admission details
-are still personal data. A centre-specific PIN or password would be needed for
-meaningful access control.
+- a listed student (by PEN) can be in only one centre's list;
+- a new student with the same name and father's name cannot be added twice by
+  the same centre;
+- mobiles must be real 10-digit numbers (placeholders like 9999999999 are refused);
+- each centre sees and changes only its own entries; other centres' mobiles are
+  masked in search results;
+- 10 wrong PINs lock that centre's login for 15 minutes.
 
-## Setup and deployment
+## Admin
 
-1. Create a **new, separate Apps Script project**. Do not edit the existing map
-   project's script. Copy `apps_script/Code.gs` into it, and set its manifest
-   to `apps_script/appsscript.json`.
-2. From the new project's editor, run `setupMisStore()` once and authorize it.
-   This creates a separate MIS spreadsheet. Keep that spreadsheet private.
-3. In the new Apps Script project's **Script Properties**, set
-   `MIS_ADMIN_PASSWORD` to a strong, unique password of at least 32 characters.
-   Do not put it in this repository or in the web page.
-4. Deploy the new project as a web app, executing as the deploying owner.
-   Anonymous endpoint access is required by the static page. Admin reports
-   require the separate admin password; centre login uses UDISE as requested.
-   Do not grant the MIS spreadsheet public or link access.
-5. The current `/exec` URL is configured in `index.html`. If you create a new
-   deployment, replace `API_URL` there with its `/exec` URL before publishing.
-6. Publish the new `mis/` directory to the static host. This adds `/mis/`;
-   it does not change the existing `/map/` files or deployment configuration.
+Admin logs in with the password in the Script Property `MIS_ADMIN_PASSWORD`
+(at least 12 characters; never put it in this repository). Admin sees state,
+district and centre totals, and can download all entries and the centre PIN list
+as Excel.
 
-The new page intentionally does not keep passwords or session tokens in
-browser storage. Centre sessions expire after six hours or when Apps Script
-evicts the session cache. A new login is then required.
+## Where things live
 
-Keep the MIS spreadsheet owner list limited to MIS administrators.
+- Page: `index.html` (static; calls the Apps Script web app at `API_URL`).
+- Backend: `apps_script/Code.gs`, Apps Script project "NIOS Admission MIS",
+  deployed as a web app that runs as the owner. Its manifest is
+  `apps_script/appsscript.json`.
+- Data: the private spreadsheet "NIOS Admission MIS - Private" (Script Property
+  `MIS_STORE_ID`), tabs `Students`, `Centre PIN` and `Audit Log`. The older
+  `Admissions` tab is from the first version and is no longer used.
+- The map spreadsheet is only read (`All Student Data`, `Centre List`).
 
-## Local checks
+PINs are created automatically for every centre in `Centre List`; a centre added
+there later gets its PIN on its first login attempt or when admin opens the
+report. Existing PINs never change.
 
-Run the dependency-free backend tests from the repository root:
+## Deploying the backend
 
-```powershell
-node --test mis\tests\*.test.js
+Copy `apps_script/Code.gs` into the Apps Script project, create a version and
+point the existing web-app deployment at it, so `API_URL` stays the same. Deploy
+only from the project owner's account.
+
+## Tests
+
 ```
-
-The Apps Script project is intentionally separate and has no `.clasp.json`
-deployment target in this repository. Do not deploy it over the existing map
-project.
+node --test tests/
+```
