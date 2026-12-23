@@ -743,7 +743,6 @@ function renderAdmin(){
   const r = state.report, active = r.filter(c => c.total > 0).length, came = sum(r, "total"), done = sum(r, "nios");
   $("adminStats").innerHTML = [
     ["Centres with Entries", `${fmt(active)} / ${fmt(r.length)}`, "c-blue", r.length ? pct(active, r.length) + " of centres" : "", r.length ? share(active, r.length) : null],
-    ["Students Came to Centres", fmt(came), "c-aqua"],
     ["From List", fmt(sum(r, "list")), "c-yellow"],
     ["New Students", fmt(sum(r, "fresh")), "c-magenta"],
     ["NIOS Admission Done", fmt(done), "c-green", came ? pct(done, came) + " of students who came" : "", came ? share(done, came) : null],
