@@ -16,7 +16,9 @@ const MIS_ADMIN_MIN_LENGTH = 12;
 const MIS_SESSION_SECONDS = 21600;
 const MIS_LOGIN_LIMIT = 10;
 const MIS_LOGIN_WINDOW_SECONDS = 900;
-const MIS_SEARCH_LIMIT = 25;
+const MIS_SEARCH_LIMIT = 50;
+const MIS_STUDENT_CACHE_SECONDS = 3600; // the map sheet is synced hourly
+const MIS_CACHE_CHUNK = 90000;           // CacheService allows 100 KB per key
 const MIS_TZ = 'Asia/Kolkata';
 
 const MIS_ENTRIES_TAB = 'Students';
@@ -26,12 +28,12 @@ const MIS_ENTRY_HEADERS = [
   'Record ID', 'Centre UDISE', 'Centre Name', 'District', 'Block', 'Type',
   'Student PEN', 'Student Name', 'Father Name', 'Mobile No',
   'Listed Centre UDISE', 'Listed Centre Name', 'NIOS Admission', 'NIOS Enrolment No',
-  'Added On', 'NIOS Admission On', 'Updated At'
+  'Added On', 'NIOS Admission On', 'Updated At', 'Mother Name', 'Aadhaar No'
 ];
 const MIS_COL = {
   id: 0, udise: 1, centreName: 2, district: 3, block: 4, type: 5, pen: 6, name: 7,
   father: 8, mobile: 9, listedUdise: 10, listedName: 11, nios: 12, enrolment: 13,
-  addedOn: 14, niosOn: 15, updatedAt: 16
+  addedOn: 14, niosOn: 15, updatedAt: 16, mother: 17, aadhaar: 18
 };
 const MIS_PIN_HEADERS = ['District', 'Block', 'Centre UDISE', 'Centre Name', 'NIOS AI Code', 'PIN'];
 const MIS_AUDIT_HEADERS = ['Time', 'Centre UDISE', 'Action', 'Record ID'];
@@ -101,6 +103,7 @@ function misHandle_(body) {
     if (action === 'pins') return { ok: true, pins: misPinList_(misStore_()) };
     if (action === 'allStudents') return misAllStudents_();
     if (action === 'dropouts') return misDropouts_();
+    if (action === 'pendingList') return misPendingList_();
   }
   return { ok: false, error: 'यह काम इस login से नहीं हो सकता।' };
 }
@@ -243,7 +246,58 @@ function misRandomPin_() {
 
 // ---------- mapped student list (read-only) ----------
 
+// The mapped list (about 40k students) is read once and kept in the script cache,
+// gzipped and split into chunks, so the live name search does not re-read the sheet.
+const MIS_STUDENT_FIELDS = ['pen', 'name', 'father', 'mother', 'mobile', 'school', 'district', 'block', 'centre', 'centreName'];
+
 function misListStudents_() {
+  const cached = misCachedStudents_();
+  if (cached) return cached;
+  const students = misReadStudents_();
+  misCacheStudents_(students);
+  return students;
+}
+
+function misCachedStudents_() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const meta = cache.get('mis:students');
+    if (!meta) return null;
+    const info = JSON.parse(meta);
+    const keys = [];
+    for (let i = 0; i < info.n; i++) keys.push('mis:students:' + info.v + ':' + i);
+    const parts = cache.getAll(keys);
+    if (keys.some(key => !parts[key])) return null;
+    const packed = keys.map(key => parts[key]).join('');
+    const json = Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(packed), 'application/x-gzip')).getDataAsString('UTF-8');
+    return JSON.parse(json).map(row => {
+      const student = {};
+      MIS_STUDENT_FIELDS.forEach((field, index) => { student[field] = row[index]; });
+      return student;
+    });
+  } catch (error) {
+    console.error(error && error.stack ? error.stack : String(error));
+    return null;
+  }
+}
+
+function misCacheStudents_(students) {
+  try {
+    const json = JSON.stringify(students.map(student => MIS_STUDENT_FIELDS.map(field => student[field])));
+    const packed = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(json, 'application/json')).getBytes());
+    const version = Utilities.getUuid().slice(0, 8);
+    const parts = {};
+    let n = 0;
+    for (let i = 0; i < packed.length; i += MIS_CACHE_CHUNK) parts['mis:students:' + version + ':' + (n++)] = packed.slice(i, i + MIS_CACHE_CHUNK);
+    const cache = CacheService.getScriptCache();
+    cache.putAll(parts, MIS_STUDENT_CACHE_SECONDS);
+    cache.put('mis:students', JSON.stringify({ v: version, n: n }), MIS_STUDENT_CACHE_SECONDS);
+  } catch (error) {
+    console.error(error && error.stack ? error.stack : String(error));
+  }
+}
+
+function misReadStudents_() {
   const sheet = SpreadsheetApp.openById(MIS_SOURCE_SHEET_ID).getSheetByName(MIS_STUDENTS_TAB);
   if (!sheet) throw new Error('Mapped student sheet is missing.');
   const header = misHeader_(sheet, 'Centre UDISE Code');
@@ -311,17 +365,19 @@ function misCentreHome_(session) {
 }
 
 function misSearch_(session, body) {
+  // Name alone is enough (live search while typing); father's name narrows it if given.
   const nameWords = misWords_(body.name);
   const fatherWords = misWords_(body.father);
-  if (!nameWords.length || !fatherWords.length) {
-    return { ok: false, error: 'छात्र का नाम और पिता का नाम, दोनों लिखें (कम से कम 2 अक्षर)।' };
+  if (!nameWords.length || nameWords.join('').length < 3) {
+    return { ok: false, error: 'छात्र का नाम लिखें (कम से कम 3 अक्षर)।' };
   }
   const added = misAddedMap_(misEntryRows_(misStore_()));
   const rank = student => student.centre === session.udise ? 0
     : misNorm_(student.district) === misNorm_(session.district) ? 1 : 2;
+  const startsWith = student => misWords_(student.name)[0] && misWords_(student.name)[0].indexOf(nameWords[0]) === 0 ? 0 : 1;
   const hits = misListStudents_().filter(student =>
-    misMatches_(student.name, nameWords) && misMatches_(student.father, fatherWords))
-    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    misMatches_(student.name, nameWords) && (!fatherWords.length || misMatches_(student.father, fatherWords)))
+    .sort((a, b) => rank(a) - rank(b) || startsWith(a) - startsWith(b) || a.name.localeCompare(b.name));
   return {
     ok: true,
     total: hits.length,
@@ -339,7 +395,7 @@ function misAdd_(session, body) {
     if (!student) return { ok: false, error: 'यह छात्र सूची में नहीं मिला।' };
     base = {
       type: 'List', pen: pen, name: student.name, father: student.father, mobile: student.mobile,
-      listedUdise: student.centre, listedName: student.centreName
+      listedUdise: student.centre, listedName: student.centreName, mother: student.mother, aadhaar: ''
     };
   } else {
     const name = misClean_(body.name, 120);
@@ -352,7 +408,13 @@ function misAdd_(session, body) {
       mobile = misMobile_(body.mobile);
       if (!mobile) return { ok: false, error: 'सही 10 अंकों का mobile नंबर लिखें, या खाना खाली छोड़ दें।' };
     }
-    base = { type: 'New', pen: '', name: name, father: father, mobile: mobile, listedUdise: '', listedName: '' };
+    let aadhaar = '';
+    if (String(body.aadhaar || '').trim()) {
+      aadhaar = misAadhaar_(body.aadhaar);
+      if (!aadhaar) return { ok: false, error: 'सही 12 अंकों का Aadhaar नंबर लिखें, या खाना खाली छोड़ दें।' };
+    }
+    base = { type: 'New', pen: '', name: name, father: father, mobile: mobile, listedUdise: '', listedName: '',
+      mother: misClean_(body.mother, 120), aadhaar: aadhaar };
   }
 
   const store = misStore_();
@@ -373,6 +435,12 @@ function misAdd_(session, body) {
       const duplicate = rows.some(row => misCode_(row[MIS_COL.udise]) === session.udise &&
         misNorm_(misPlain_(row[MIS_COL.name])) + '|' + misNorm_(misPlain_(row[MIS_COL.father])) === key);
       if (duplicate) return { ok: false, error: 'इसी नाम और पिता के नाम वाला छात्र आपकी सूची में पहले से है।' };
+      const sameAadhaar = base.aadhaar && rows.find(row => String(row[MIS_COL.aadhaar] || '').replace(/\D/g, '') === base.aadhaar);
+      if (sameAadhaar) {
+        return { ok: false, error: misCode_(sameAadhaar[MIS_COL.udise]) === session.udise
+          ? 'इस Aadhaar नंबर वाला छात्र आपकी सूची में पहले से है।'
+          : 'इस Aadhaar नंबर वाला छात्र पहले से ' + sameAadhaar[MIS_COL.centreName] + ' की सूची में जुड़ा है।' };
+      }
     }
 
     const now = new Date().toISOString();
@@ -380,7 +448,7 @@ function misAdd_(session, body) {
     const row = [
       misNewToken_(), session.udise, session.name, session.district, session.block, base.type,
       base.pen, base.name, base.father, base.mobile, base.listedUdise, base.listedName,
-      nios ? 'Yes' : 'No', enrolment, today, nios ? today : '', now
+      nios ? 'Yes' : 'No', enrolment, today, nios ? today : '', now, base.mother, base.aadhaar
     ].map(misSheetSafeText_);
     const range = sheet.getRange(sheet.getLastRow() + 1, 1, 1, row.length);
     range.setNumberFormat('@');
@@ -507,6 +575,27 @@ function misReport_() {
   return { ok: true, centres: centres };
 }
 
+// Students who came to a centre but whose NIOS admission is still pending, with the
+// details NIOS needs to complete the entry (shared with NIOS by the admin).
+function misPendingList_() {
+  const store = misStore_();
+  const pins = misPinMap_(store);
+  const listed = new Map(misListStudents_().map(student => [student.pen, student]));
+  const students = misEntryRows_(store).filter(row => row[MIS_COL.nios] !== 'Yes').map(row => {
+    const entry = misEntryObject_(row);
+    const student = entry.pen ? listed.get(String(entry.pen).trim()) || null : null;
+    const centre = pins.get(misCode_(entry.udise)) || {};
+    return {
+      district: entry.district, block: entry.block, centreName: entry.centreName, udise: entry.udise, ai: centre.ai || '',
+      type: entry.type, pen: entry.pen, name: entry.name, father: entry.father,
+      mother: entry.mother || (student ? student.mother : ''),
+      mobile: entry.mobile || (student ? student.mobile : ''),
+      aadhaar: String(row[MIS_COL.aadhaar] || '').replace(/\D/g, ''), addedOn: entry.addedOn
+    };
+  }).sort((a, b) => a.district.localeCompare(b.district) || a.centreName.localeCompare(b.centreName) || a.name.localeCompare(b.name));
+  return { ok: true, students: students };
+}
+
 // The full out-of-school list from the map sheet, as the admin downloads it.
 // Rows are returned as plain arrays to keep the response small (about 40k rows).
 function misAllStudents_() {
@@ -562,7 +651,8 @@ function misEntryObject_(row) {
     block: row[c.block], type: row[c.type], pen: row[c.pen], name: misPlain_(row[c.name]),
     father: misPlain_(row[c.father]), mobile: row[c.mobile], listedUdise: row[c.listedUdise],
     listedName: row[c.listedName], nios: row[c.nios] === 'Yes', enrolment: misPlain_(row[c.enrolment]),
-    addedOn: row[c.addedOn], niosOn: row[c.niosOn], updatedAt: row[c.updatedAt]
+    addedOn: row[c.addedOn], niosOn: row[c.niosOn], updatedAt: row[c.updatedAt],
+    mother: misPlain_(row[c.mother]), aadhaar: misMaskAadhaar_(row[c.aadhaar])
   };
 }
 
@@ -593,8 +683,11 @@ function ensureMisSheet_(ss, name, headers) {
     sheet.setFrozenRows(1);
   } else {
     const existing = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
-    if (headers.some((header, index) => existing[index] !== header)) {
-      throw new Error('Unexpected columns in the ' + name + ' sheet.');
+    const first = headers.findIndex((header, index) => existing[index] !== header);
+    if (first >= 0) {
+      // New columns are only ever added at the end; fill in their headers once.
+      if (existing.slice(first).some(value => value !== '')) throw new Error('Unexpected columns in the ' + name + ' sheet.');
+      sheet.getRange(1, first + 1, 1, headers.length - first).setValues([headers.slice(first)]).setFontWeight('bold');
     }
   }
   return sheet;
@@ -657,6 +750,24 @@ function misMobile_(value) {
   if (digits.length === 11 && digits.charAt(0) === '0') digits = digits.slice(1);
   if (!/^[6-9]\d{9}$/.test(digits) || /^(\d)\1{9}$/.test(digits)) return '';
   return digits;
+}
+
+// 12 digits, not starting with 0 or 1, valid Verhoeff check digit.
+function misAadhaar_(value) {
+  const digits = String(value || '').replace(/[\s-]/g, '');
+  if (!/^[2-9]\d{11}$/.test(digits) || /^(\d)\1+$/.test(digits)) return '';
+  const d = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],
+    [5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
+  const p = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],
+    [4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
+  let c = 0;
+  digits.split('').reverse().forEach((ch, i) => { c = d[c][p[i % 8][Number(ch)]]; });
+  return c === 0 ? digits : '';
+}
+
+function misMaskAadhaar_(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  return digits.length === 12 ? 'XXXX XXXX ' + digits.slice(-4) : '';
 }
 
 function misMaskMobile_(value) {

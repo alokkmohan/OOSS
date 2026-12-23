@@ -60,6 +60,7 @@ button:disabled{opacity:.55;cursor:wait}
 .msg.err{color:var(--warn);font-weight:600}
 .msg.ok{color:var(--ok);font-weight:600}
 .notice{padding:12px 14px;border-left:4px solid var(--blue);background:#eaf1fd;border-radius:8px}
+.newnote{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-left-color:var(--green);background:#eef9f1}
 
 /* stat tiles: a coloured top bar carries identity; numbers stay in ink */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
@@ -101,6 +102,22 @@ td small{display:block;color:var(--muted)}
 .mini{height:4px;border-radius:999px;background:#d8f3ec;margin-top:4px;min-width:60px;overflow:hidden}
 .mini i{display:block;height:100%;background:var(--aqua);border-radius:999px}
 .zero{color:#9aa3b5}
+.combo{position:relative;max-width:760px}
+.combo input{font-size:1.1rem;padding:12px 46px 12px 14px;border-color:#b9cdf3;background:#fff}
+.suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:#fff;border:1px solid #c9d6ee;border-radius:14px;box-shadow:0 14px 36px rgba(23,32,51,.2);max-height:440px;overflow:auto}
+.suggest .head{position:sticky;top:0;z-index:1;background:#f1f5fd;padding:8px 14px;font-size:.88rem;font-weight:600;color:#3b4a6b;border-bottom:1px solid var(--rule)}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid #eef1f6;cursor:pointer;border-left:4px solid transparent}
+.opt:hover,.opt.active{background:#eaf2ff;border-left-color:var(--blue)}
+.opt.taken{cursor:default;background:#fafafa}
+.opt small{display:block;color:var(--muted);font-size:.88rem}
+.opt b{font-size:1.05rem}
+.opt .pick{color:#1d4ed8;font-weight:700;white-space:nowrap}
+.opt.newopt{color:#0b5e1d;font-weight:700;background:#f2fbf4;grid-template-columns:1fr}
+.opt.newopt:hover,.opt.newopt.active{background:#e3f5e7;border-left-color:var(--green)}
+mark{background:#ffe9a8;color:inherit;padding:0 1px;border-radius:3px}
+.spin{position:absolute;right:14px;top:14px;width:20px;height:20px;border:3px solid #cfe0fb;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 .q{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:#fafbfe;display:grid;gap:10px}
 .q legend{font-weight:600;padding:0;margin-bottom:8px}
@@ -169,16 +186,16 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
       </section>
 
       <section class="card" aria-labelledby="searchTitle">
-        <div><h2 id="searchTitle">छात्र आया है? पहले सूची में खोजें</h2>
-        <p class="muted">छात्र और पिता का नाम लिखें। सूची में मिल जाए तो “मेरी सूची में जोड़ें” दबाएँ। न मिले तो उसे नया छात्र जोड़ें।</p></div>
-        <form id="searchForm" class="searchgrid" autocomplete="off">
-          <div class="field"><label for="sName">छात्र का नाम</label><input id="sName" maxlength="80"></div>
-          <div class="field"><label for="sFather">पिता का नाम</label><input id="sFather" maxlength="80"></div>
-          <button class="primary" id="searchButton" type="submit">खोजें</button>
-        </form>
+        <div><h2 id="searchTitle">छात्र आया है? नाम लिखकर खोजें</h2>
+        <p class="muted">छात्र का नाम लिखते ही Out of School सूची (लगभग 40,000 छात्र) में से मिलते नाम नीचे दिखेंगे। पिता का नाम, ज़िला और स्कूल देखकर सही छात्र चुनें। न मिले तो नया छात्र जोड़ें।</p></div>
+        <div class="combo">
+          <label for="sName" class="sr-only">छात्र का नाम</label>
+          <input id="sName" maxlength="80" autocomplete="off" spellcheck="false" placeholder="छात्र का नाम लिखें, जैसे: alok" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list">
+          <span class="spin" id="searchSpin" hidden></span>
+          <div class="suggest" id="suggest" role="listbox" aria-label="मिलते हुए छात्र" hidden></div>
+        </div>
         <p class="msg" id="searchMessage" role="status" aria-live="polite"></p>
-        <div class="results" id="searchResults"></div>
-        <div class="notice" id="newBox" hidden>सूची में नहीं मिला? <button type="button" class="secondary small" id="newButton">इसे नया छात्र जोड़ें</button></div>
+        <div class="notice newnote" id="newBox"><span><b>सूची से बाहर का छात्र आया है?</b> नाम खोजने पर न मिले तो उसका विवरण यहाँ जोड़ें।</span> <button type="button" class="primary small" id="newButton">+ नया छात्र जोड़ें</button></div>
       </section>
 
       <section class="card" id="formPanel" hidden aria-labelledby="formTitle">
@@ -186,11 +203,13 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
         <div class="formgrid" id="newFields" hidden>
           <div class="field"><label for="nName">छात्र का नाम *</label><input id="nName" maxlength="120" autocomplete="off"></div>
           <div class="field"><label for="nFather">पिता का नाम *</label><input id="nFather" maxlength="120" autocomplete="off"></div>
-          <div class="field"><label for="nMobile">Mobile (अगर हो)</label><input id="nMobile" type="tel" inputmode="numeric" maxlength="14" autocomplete="off"></div>
+          <div class="field"><label for="nMother">माता का नाम</label><input id="nMother" maxlength="120" autocomplete="off"></div>
+          <div class="field"><label for="nMobile">Mobile नंबर</label><input id="nMobile" type="tel" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10 अंक"></div>
+          <div class="field"><label for="nAadhaar">Aadhaar नंबर</label><input id="nAadhaar" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="12 अंक"></div>
         </div>
         <fieldset class="field">
           <legend>NIOS में प्रवेश हो गया?</legend>
-          <label class="radio"><input type="radio" name="nios" value="no" checked> अभी नहीं (जानकारी केंद्र के पास है, NIOS पर बाकी)</label>
+          <label class="radio"><input type="radio" name="nios" value="no" checked> अभी नहीं, NIOS पर entry बाकी है (यह छात्र pending सूची में जाएगा, NIOS मित्र entry करेंगे)</label>
           <label class="radio"><input type="radio" name="nios" value="yes"> हाँ, NIOS में प्रवेश हो गया</label>
         </fieldset>
         <div class="field" id="enrolField" hidden style="max-width:360px">
@@ -234,6 +253,7 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
         <div><h2>State Overview</h2><p class="muted">Survey status and admission entries made by NIOS centres</p></div>
         <div class="actions">
           <button class="excel" type="button" id="adminExcel">All Students Excel (Out of School List)</button>
+          <button class="excel" type="button" id="pendingExcel">NIOS Pending List Excel (for NIOS)</button>
           <button class="excel" type="button" id="pinExcel">Centre PIN List Excel</button>
           <button class="plain" type="button" data-logout>Logout</button>
         </div>
@@ -247,7 +267,7 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
         <div class="stats" id="adminStats"></div>
       </section>
       <section class="card">
-        <div class="section-head"><h2>Centre Readiness: NIOS Login and Training</h2><button class="excel" type="button" id="readyExcel">Readiness Excel</button></div>
+        <div class="section-head"><h2>Centre Readiness: NIOS Login and Training</h2><div class="actions"><button class="excel" type="button" id="loginExcel">NIOS Login Status Excel</button><button class="excel" type="button" id="trainExcel">Training Needed Excel</button></div></div>
         <div class="stats" id="readyStats"></div>
         <div class="table-wrap"><table id="readyTable"></table></div>
       </section>
@@ -408,30 +428,90 @@ function studentCard(s, i, group){
       <small>${where} · PEN ${esc(s.pen)}</small>
     </div>${action}</article>`;
 }
-async function search(event){
-  event.preventDefault();
-  const name = $("sName").value.trim(), father = $("sFather").value.trim();
-  $("formPanel").hidden = true;
-  if (name.length < 2 || father.length < 2) { $("newBox").hidden = true; return say($("searchMessage"), "छात्र और पिता दोनों का नाम लिखें।", "err"); }
-  say($("searchMessage"), "सूची में खोज रहे हैं…"); $("searchResults").innerHTML = "";
-  await busy($("searchButton"), async () => {
-    try {
-      const r = await api({action:"search", token:state.token, name, father});
-      state.results = r.students;
-      $("searchResults").innerHTML = r.students.map((s, i) => studentCard(s, i, "r")).join("");
-      say($("searchMessage"), r.total ? (r.total > r.students.length
-        ? `${fmt(r.total)} छात्र मिले, पहले ${r.students.length} दिखाए गए। नाम थोड़ा और पूरा लिखें।`
-        : `${fmt(r.total)} छात्र मिले।`) : "सूची में इस नाम और पिता के नाम का कोई छात्र नहीं मिला।", r.total ? "ok" : "");
-      $("newBox").hidden = false;
-    } catch (e) { say($("searchMessage"), e.message, "err"); }
-  });
+// ---------- live name search ----------
+// Typing 3+ letters asks the server (debounced); typing more letters of the same name
+// only filters the last complete answer in the browser, so it feels instant.
+let searchSeq = 0, searchTimer = 0, lastSearch = null, activeOpt = -1;
+const typedWords = q => String(q || "").toUpperCase().split(/[^A-Z0-9\u0900-\u097F]+/).filter(w => w.length >= 2);
+function nameMatches(name, words){
+  const parts = typedWords(name), tails = parts.map((p, i) => parts.slice(i).join(""));
+  return words.every(w => tails.some(t => t.startsWith(w)));
 }
+function highlight(name, words){
+  return String(name || "").split(/(\s+)/).map(part => {
+    const w = words.filter(x => part.toUpperCase().startsWith(x)).sort((a, b) => b.length - a.length)[0];
+    return w ? `<mark>${esc(part.slice(0, w.length))}</mark>${esc(part.slice(w.length))}` : esc(part);
+  }).join("");
+}
+function onNameInput(){
+  const q = $("sName").value, words = typedWords(q);
+  clearTimeout(searchTimer); searchSeq++;
+  $("formPanel").hidden = true; say($("searchMessage"), "");
+  if (words.join("").length < 3) {
+    state.results = []; state.searchDone = false; closeSuggest(); $("searchSpin").hidden = true;
+    if (q.trim()) say($("searchMessage"), "कम से कम 3 अक्षर लिखें।");
+    return;
+  }
+  if (lastSearch && lastSearch.total === lastSearch.students.length && lastSearch.words.length <= words.length
+      && lastSearch.words.every((w, i) => words[i].startsWith(w))) {
+    state.results = lastSearch.students.filter(st => nameMatches(st.name, words));
+    state.total = state.results.length; state.words = words; state.searchDone = true;
+    $("searchSpin").hidden = true; renderSuggest(); return;
+  }
+  const seq = searchSeq;
+  $("searchSpin").hidden = false;
+  searchTimer = setTimeout(async () => {
+    try {
+      const r = await api({action:"search", token:state.token, name:q.trim()});
+      if (seq !== searchSeq) return;
+      lastSearch = {words, total:r.total, students:r.students};
+      state.results = r.students; state.total = r.total; state.words = words; state.searchDone = true;
+      renderSuggest();
+    } catch (e) { if (seq === searchSeq) { closeSuggest(); say($("searchMessage"), e.message, "err"); } }
+    finally { if (seq === searchSeq) $("searchSpin").hidden = true; }
+  }, 300);
+}
+function suggestOption(s, i, words){
+  let side, cls = "opt";
+  if (s.addedByMe) { side = `<span class="pill done">आपकी सूची में है</span>`; cls += " taken"; }
+  else if (s.addedBy) { side = `<span class="pill pending">${esc(s.addedBy)} की सूची में</span>`; cls += " taken"; }
+  else side = `<span class="pick">चुनें ›</span>`;
+  const place = [s.district, s.block].filter(Boolean).map(esc).join(", ");
+  return `<div class="${cls}" role="option" id="opt${i}" data-pick="${i}" aria-selected="false"><div>
+      <b>${highlight(s.name, words)}</b>${s.own ? `<span class="tag">आपका केंद्र</span>` : ""}
+      <small>पिता: ${esc(s.father || "-")}${s.mother ? " · माता: " + esc(s.mother) : ""}${s.mobile ? " · Mobile: " + esc(s.mobile) : ""}</small>
+      <small>${place}${s.school ? " · स्कूल: " + esc(s.school) : ""} · PEN ${esc(s.pen)}${s.own ? "" : " · सूची: " + esc(s.listedName)}</small>
+    </div>${side}</div>`;
+}
+function renderSuggest(){
+  if (!state.searchDone) return closeSuggest();
+  const r = state.results, words = state.words || [];
+  const head = r.length ? (state.total > r.length ? `${fmt(state.total)} छात्र मिले, पहले ${r.length} दिखाए गए। नाम और पूरा लिखें (जैसे: alok kumar)।` : `${fmt(state.total)} छात्र मिले। सही छात्र चुनें।`)
+    : "इस नाम का कोई छात्र सूची में नहीं मिला।";
+  $("suggest").innerHTML = `<div class="head">${head}</div>` + r.map((st, i) => suggestOption(st, i, words)).join("") +
+    `<div class="opt newopt" role="option" id="optNew" data-new aria-selected="false">+ सूची में नहीं है? इसे नया छात्र जोड़ें</div>`;
+  $("suggest").hidden = false; $("sName").setAttribute("aria-expanded", "true"); activeOpt = -1;
+}
+function closeSuggest(){ $("suggest").hidden = true; $("sName").setAttribute("aria-expanded", "false"); $("sName").removeAttribute("aria-activedescendant"); activeOpt = -1; }
+function moveActive(step){
+  const opts = [...$("suggest").querySelectorAll(".opt")]; if (!opts.length) return;
+  activeOpt = (activeOpt + step + opts.length) % opts.length;
+  opts.forEach((o, i) => { o.classList.toggle("active", i === activeOpt); o.setAttribute("aria-selected", i === activeOpt); });
+  opts[activeOpt].scrollIntoView({block:"nearest"}); $("sName").setAttribute("aria-activedescendant", opts[activeOpt].id);
+}
+function pickStudent(i){
+  const st = state.results[i]; if (!st) return;
+  if (st.addedByMe) return say($("searchMessage"), `${st.name} पहले से आपकी सूची में है।`, "ok");
+  if (st.addedBy) return say($("searchMessage"), `${st.name} पहले से ${st.addedBy} की सूची में जुड़ा है।`, "err");
+  closeSuggest(); openForm({mode:"list", student:st});
+}
+function resetSearch(){ searchSeq++; lastSearch = null; state.results = []; state.searchDone = false; $("sName").value = ""; closeSuggest(); }
 function openForm(form){
   state.form = form;
   const isNew = form.mode === "new";
   $("newFields").hidden = !isNew;
   if (form.mode === "list") { $("formTitle").textContent = "सूची वाले छात्र को अपनी सूची में जोड़ें"; $("formMeta").textContent = `${form.student.name} · पिता ${form.student.father} · PEN ${form.student.pen}`; }
-  if (isNew) { $("formTitle").textContent = "नया छात्र जोड़ें (जो सूची में नहीं है)"; $("formMeta").textContent = "नाम और पिता का नाम ज़रूरी है।"; $("nName").value = $("sName").value.trim(); $("nFather").value = $("sFather").value.trim(); $("nMobile").value = ""; }
+  if (isNew) { $("formTitle").textContent = "नया छात्र जोड़ें (जो सूची में नहीं है)"; $("formMeta").textContent = "नाम और पिता का नाम ज़रूरी है।"; $("nName").value = $("sName").value.trim(); $("nFather").value = ""; $("nMother").value = ""; $("nMobile").value = ""; $("nAadhaar").value = ""; }
   if (form.mode === "update") { $("formTitle").textContent = "NIOS प्रवेश की स्थिति बदलें"; $("formMeta").textContent = `${form.entry.name} · पिता ${form.entry.father}`; }
   const yes = form.mode === "update" ? (form.preset ?? form.entry.nios) : false;
   document.querySelector(`input[name=nios][value=${yes ? "yes" : "no"}]`).checked = true;
@@ -439,7 +519,7 @@ function openForm(form){
   syncEnrol(); say($("formMessage"), "");
   $("formPanel").hidden = false;
   $("formPanel").scrollIntoView({behavior:"smooth", block:"start"});
-  (isNew ? $("nName") : document.querySelector("input[name=nios]:checked")).focus({preventScroll:true});
+  (isNew ? ($("nName").value ? $("nFather") : $("nName")) : document.querySelector("input[name=nios]:checked")).focus({preventScroll:true});
 }
 function syncEnrol(){ $("enrolField").hidden = document.querySelector("input[name=nios]:checked").value !== "yes"; }
 async function save(){
@@ -449,7 +529,9 @@ async function save(){
   let body;
   if (f.mode === "list") body = {action:"add", pen:f.student.pen, nios, enrolment};
   if (f.mode === "new") {
-    body = {action:"add", name:$("nName").value.trim(), father:$("nFather").value.trim(), mobile:$("nMobile").value.trim(), nios, enrolment};
+    body = {action:"add", name:$("nName").value.trim(), father:$("nFather").value.trim(), mother:$("nMother").value.trim(),
+      mobile:$("nMobile").value.trim(), aadhaar:$("nAadhaar").value.replace(/[\s-]/g, ""), nios, enrolment};
+    if (body.aadhaar && !/^\d{12}$/.test(body.aadhaar)) return say($("formMessage"), "Aadhaar नंबर 12 अंकों का होता है।", "err");
     if (body.name.length < 2 || body.father.length < 2) return say($("formMessage"), "छात्र और पिता का नाम लिखें।", "err");
   }
   if (f.mode === "update") body = {action:"update", id:f.entry.id, nios, enrolment};
@@ -462,12 +544,10 @@ async function save(){
       else {
         state.entries.unshift(r.entry);
         const mark = s => { if (s.pen && s.pen === r.entry.pen) { s.addedByMe = true; s.addedBy = ""; } };
-        state.list.forEach(mark); state.results.forEach(mark);
-        $("searchResults").innerHTML = state.results.map((s, i) => studentCard(s, i, "r")).join("");
+        state.list.forEach(mark); resetSearch();
       }
       $("formPanel").hidden = true; renderCentre();
       say($("appMessage"), f.mode === "update" ? `${r.entry.name} की स्थिति बदल दी गई।` : `${r.entry.name} आपकी सूची में जुड़ गया।`, "ok");
-      if (f.mode !== "update") { $("newBox").hidden = true; }
       $("entriesTitle").scrollIntoView({behavior:"smooth", block:"start"});
     } catch (e) { say($("formMessage"), e.message, "err"); }
   });
@@ -478,7 +558,7 @@ function renderEntries(){
   $("entriesTable").innerHTML = `<thead><tr><th>#</th><th>छात्र</th><th>प्रकार</th><th>आया</th><th>NIOS प्रवेश</th><th></th></tr></thead><tbody>` +
     (rows.length ? rows.map((x, i) => `<tr>
       <td>${i + 1}</td>
-      <td><b>${esc(x.name)}</b><small>पिता: ${esc(x.father)}${x.mobile ? " · " + esc(x.mobile) : ""}</small></td>
+      <td><b>${esc(x.name)}</b><small>पिता: ${esc(x.father)}${x.mother ? " · माता: " + esc(x.mother) : ""}</small><small>${[x.mobile && "Mobile: " + esc(x.mobile), x.aadhaar && "Aadhaar: " + esc(x.aadhaar)].filter(Boolean).join(" · ")}</small></td>
       <td>${x.type === "List" ? "सूची वाला" : "नया"}${x.type === "List" && x.listedUdise !== state.centre.udise ? `<small>${esc(x.listedName)}</small>` : ""}</td>
       <td>${esc(dmy(x.addedOn))}</td>
       <td>${x.nios ? `<span class="pill done">हो गया</span><small>${esc(dmy(x.niosOn))}${x.enrolment ? " · " + esc(x.enrolment) : ""}</small>` : `<span class="pill pending">बाकी</span>`}</td>
@@ -501,7 +581,7 @@ async function removeEntry(id){
     await api({action:"remove", token:state.token, id});
     state.entries = state.entries.filter(e => e.id !== id);
     [...state.list, ...state.results].forEach(s => { if (s.pen && s.pen === x.pen) s.addedByMe = false; });
-    $("searchResults").innerHTML = state.results.map((s, i) => studentCard(s, i, "r")).join("");
+    lastSearch = null; if (!$("suggest").hidden) renderSuggest();
     renderCentre(); say($("appMessage"), `${x.name} को सूची से हटा दिया गया।`, "ok");
   } catch (e) { say($("appMessage"), e.message, "err"); }
 }
@@ -518,8 +598,8 @@ function writeExcel(sheets, name){
   XLSX.writeFile(wb, name.replace(/[\/:*?"<>|]+/g, " "));
 }
 function alertMsg(text){ say(state.role === "admin" ? $("adminMessage") : $("appMessage"), text, "err"); }
-const ENTRY_HEAD = ["क्रम", "छात्र का नाम", "पिता का नाम", "Mobile", "प्रकार", "PEN", "सूची का केंद्र", "आया (तिथि)", "NIOS प्रवेश", "NIOS प्रवेश तिथि", "Enrolment / Reference"];
-const entryRow = (x, i) => [i + 1, x.name, x.father, x.mobile, x.type === "List" ? "सूची वाला" : "नया", x.pen, x.listedName, dmy(x.addedOn), x.nios ? "हो गया" : "बाकी", dmy(x.niosOn), x.enrolment];
+const ENTRY_HEAD = ["क्रम", "छात्र का नाम", "पिता का नाम", "माता का नाम", "Mobile", "Aadhaar (आखिरी 4)", "प्रकार", "PEN", "सूची का केंद्र", "आया (तिथि)", "NIOS प्रवेश", "NIOS प्रवेश तिथि", "Enrolment / Reference"];
+const entryRow = (x, i) => [i + 1, x.name, x.father, x.mother, x.mobile, x.aadhaar, x.type === "List" ? "सूची वाला" : "नया", x.pen, x.listedName, dmy(x.addedOn), x.nios ? "हो गया" : "बाकी", dmy(x.niosOn), x.enrolment];
 function centreExcel(){
   const c = state.centre;
   writeExcel([["आए हुए छात्र", [ENTRY_HEAD, ...state.entries.map(entryRow)]]], `NIOS MIS - ${c.name} - ${c.udise}.xlsx`);
@@ -643,14 +723,35 @@ function renderReadiness(){
     rows.map((x, i) => `<tr><td class="sr">${i + 1}</td><td>${esc(x.district)}</td>${READY_KEYS.map(k => `<td class="num">${n0(x[k])}</td>`).join("")}</tr>`).join("") +
     (rows.length ? `<tr class="total"><td class="sr"></td><td>Total</td>${READY_KEYS.map(k => `<td class="num">${fmt(t[k])}</td>`).join("")}</tr>` : "") + `</tbody>`;
 }
-function readyExcel(){
+// Two files to share with NIOS: every centre's NIOS login answer (not received first),
+// and the centres that need training. Each has a district-wise summary sheet.
+const answered = c => c.statusOn ? dmy(String(c.statusOn).slice(0, 10)) : "";
+const centreCols = (c, i) => [i + 1, c.district, c.block, c.name, c.udise, c.ai];
+const byPlace = (a, b) => a.district.localeCompare(b.district) || a.block.localeCompare(b.block) || a.name.localeCompare(b.name);
+const today = () => new Date().toISOString().slice(0, 10);
+function loginExcel(){
+  const order = c => c.login === "No" ? 0 : c.login ? 2 : 1;
+  const centres = [...state.report].sort((a, b) => order(a) - order(b) || byPlace(a, b));
   const rows = readyRows(), t = readyCount(state.report);
-  const centres = [...state.report].sort((a, b) => a.district.localeCompare(b.district) || a.block.localeCompare(b.block) || a.name.localeCompare(b.name));
   writeExcel([
-    ["District-wise Readiness", [READY_HEAD, ...rows.map((x, i) => [i + 1, x.district, ...READY_KEYS.map(k => x[k])]), ["", "Total", ...READY_KEYS.map(k => t[k])]]],
-    ["Centre-wise Readiness", [["Sr No","District","Block","Centre","UDISE","NIOS AI","NIOS Login Received","Training Needed","Answered On"],
-      ...centres.map((c, i) => [i + 1, c.district, c.block, c.name, c.udise, c.ai, c.login || "Not answered", c.training || "Not answered", c.statusOn ? dmy(c.statusOn.slice(0, 10)) : ""])]]
-  ], `NIOS - Centre Readiness (Login and Training) - ${new Date().toISOString().slice(0, 10)}.xlsx`);
+    ["Centre NIOS Login", [["Sr No","District","Block","Centre","Centre UDISE","NIOS AI Code","NIOS Login ID / Password Received","Answered On"],
+      ...centres.map((c, i) => [...centreCols(c, i), c.login || "No reply", answered(c)])]],
+    ["District-wise", [["Sr No","District","Centres","NIOS Login Received","NIOS Login Not Received","No Reply"],
+      ...rows.map((x, i) => [i + 1, x.district, x.centres, x.loginYes, x.loginNo, x.centres - x.loginYes - x.loginNo]),
+      ["", "Total", t.centres, t.loginYes, t.loginNo, t.centres - t.loginYes - t.loginNo]]]
+  ], `NIOS Centre Login Status - ${today()}.xlsx`);
+}
+function trainExcel(){
+  const centres = state.report.filter(c => c.training === "Yes").sort(byPlace);
+  const rows = readyRows(), t = readyCount(state.report);
+  writeExcel([
+    ["Training Needed", [["Sr No","District","Block","Centre","Centre UDISE","NIOS AI Code","NIOS Login Received","Answered On"],
+      ...centres.map((c, i) => [...centreCols(c, i), c.login || "No reply", answered(c)])]],
+    ["District-wise", [["Sr No","District","Centres","Training Needed","Training Not Needed","No Reply"],
+      ...rows.map((x, i) => [i + 1, x.district, x.centres, x.trainYes, x.trainNo, x.centres - x.trainYes - x.trainNo]),
+      ["", "Total", t.centres, t.trainYes, t.trainNo, t.centres - t.trainYes - t.trainNo]]]
+  ], `NIOS Centres Needing Training - ${centres.length} - ${today()}.xlsx`);
+  if (!centres.length) say($("adminMessage"), "No centre has asked for training yet; the file has the district summary only.", "ok");
 }
 function districtExcel(){
   const rows = districtRows();
@@ -695,13 +796,28 @@ async function adminExcel(button){
       });
       const fresh = entries.filter(x => x.type !== "List")
         .sort((a, b) => a.district.localeCompare(b.district) || a.centreName.localeCompare(b.centreName))
-        .map((x, i) => [i + 1, x.district, x.block, x.centreName, x.udise, x.name, x.father, x.mobile, dmy(x.addedOn), x.nios ? "Done" : "Pending", dmy(x.niosOn), x.enrolment]);
+        .map((x, i) => [i + 1, x.district, x.block, x.centreName, x.udise, x.name, x.father, x.mother, x.mobile, x.aadhaar, dmy(x.addedOn), x.nios ? "Done" : "Pending", dmy(x.niosOn), x.enrolment]);
       writeExcel([
         ["All Students", [head, ...rows]],
-        ["New Students (Not in List)", [["Sr No","District","Block","Centre","Centre UDISE","Student Name","Father's Name","Mobile","Came On","NIOS Admission","NIOS Admission Date","Enrolment / Reference"], ...fresh]],
+        ["New Students (Not in List)", [["Sr No","District","Block","Centre","Centre UDISE","Student Name","Father's Name","Mother's Name","Mobile","Aadhaar (last 4)","Came On","NIOS Admission","NIOS Admission Date","Enrolment / Reference"], ...fresh]],
         ["Centre-wise", [CENTRE_HEAD, ...state.report.map(centreRow)]]
       ], `Out of School Students - ${rows.length} - with Admission Status.xlsx`);
       say($("adminMessage"), `Excel ready: ${fmt(rows.length)} students (${fmt(came)} came to a centre, ${fmt(done)} NIOS admission done) and ${fmt(fresh.length)} new students.`, "ok");
+    } catch (e) { say($("adminMessage"), e.message, "err"); }
+  });
+}
+// Students who came to a centre and whose NIOS entry is still pending: shared with NIOS
+// so that the NIOS Mitra can complete the entry. Holds full Aadhaar numbers: share carefully.
+async function pendingExcel(button){
+  say($("adminMessage"), "Preparing the NIOS pending list…");
+  await busy(button, async () => {
+    try {
+      const list = (await api({action:"pendingList", token:state.token})).students;
+      if (!list.length) return say($("adminMessage"), "No pending students right now. The list will fill as centres add students.", "ok");
+      writeExcel([["NIOS Pending", [["Sr No","District","Block","Centre","Centre UDISE","NIOS AI Code","Student Type","Student PEN","Student Name","Father's Name","Mother's Name","Mobile","Aadhaar No","Came On"],
+        ...list.map((x, i) => [i + 1, x.district, x.block, x.centreName, x.udise, x.ai, x.type === "List" ? "From List" : "New", x.pen, x.name, x.father, x.mother, x.mobile, x.aadhaar, dmy(x.addedOn)])]]],
+        `NIOS Pending List - ${list.length} - ${new Date().toISOString().slice(0, 10)}.xlsx`);
+      say($("adminMessage"), `NIOS pending list ready: ${fmt(list.length)} students. It has full Aadhaar numbers, share it only with NIOS.`, "ok");
     } catch (e) { say($("adminMessage"), e.message, "err"); }
   });
 }
@@ -723,7 +839,13 @@ $("password").addEventListener("keydown", e => { if (e.key === "Enter") signIn()
 $("userId").addEventListener("keydown", e => { if (e.key === "Enter") $("password").focus(); });
 $("loginSwitch").addEventListener("click", () => setLoginMode(!state.admin));
 document.querySelectorAll("[data-logout]").forEach(b => b.addEventListener("click", logout));
-$("searchForm").addEventListener("submit", search);
+$("sName").addEventListener("input", onNameInput);
+$("sName").addEventListener("focus", () => { if (state.searchDone && $("sName").value.trim()) renderSuggest(); });
+$("sName").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if ($("suggest").hidden && state.searchDone) renderSuggest(); moveActive(e.key === "ArrowDown" ? 1 : -1); }
+  else if (e.key === "Enter") { e.preventDefault(); const o = $("suggest").querySelectorAll(".opt")[activeOpt]; if (o) o.click(); }
+  else if (e.key === "Escape") closeSuggest();
+});
 $("newButton").addEventListener("click", () => openForm({mode:"new"}));
 document.querySelectorAll("input[name=nios]").forEach(r => r.addEventListener("change", syncEnrol));
 $("saveButton").addEventListener("click", save);
@@ -734,8 +856,10 @@ $("entriesExcel").addEventListener("click", centreExcel);
 $("centreFilter").addEventListener("input", renderCentres);
 $("adminExcel").addEventListener("click", e => adminExcel(e.currentTarget));
 $("pinExcel").addEventListener("click", e => pinExcel(e.currentTarget));
+$("pendingExcel").addEventListener("click", e => pendingExcel(e.currentTarget));
 $("districtExcel").addEventListener("click", districtExcel);
-$("readyExcel").addEventListener("click", readyExcel);
+$("loginExcel").addEventListener("click", loginExcel);
+$("trainExcel").addEventListener("click", trainExcel);
 $("centreShow").addEventListener("change", renderCentres);
 $("statusSave").addEventListener("click", saveStatus);
 document.addEventListener("click", e => {
@@ -744,6 +868,10 @@ document.addEventListener("click", e => {
   if (done) openForm({mode:"update", entry:state.entries.find(x => x.id === done.dataset.done), preset:true});
   if (edit) openForm({mode:"update", entry:state.entries.find(x => x.id === edit.dataset.edit)});
   if (rm) removeEntry(rm.dataset.remove);
+  const pick = e.target.closest("[data-pick]"), fresh = e.target.closest("[data-new]");
+  if (pick) pickStudent(Number(pick.dataset.pick));
+  if (fresh) { closeSuggest(); openForm({mode:"new"}); }
+  if (!e.target.closest(".combo")) closeSuggest();
 });
 setLoginMode(false);
 </script>

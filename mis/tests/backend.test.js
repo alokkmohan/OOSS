@@ -52,12 +52,17 @@ function makeContext(options = {}) {
   const properties = new Map();
   const cache = new Map();
   let uuid = 1;
+  spreadsheets.cache = cache;
   const context = {
     Utilities: {
       DigestAlgorithm: { SHA_256: "sha256" },
       Charset: { UTF_8: "utf8" },
       computeDigest(_algorithm, value) { return [...crypto.createHash("sha256").update(value, "utf8").digest()]; },
       base64Encode(bytes) { return Buffer.from(bytes).toString("base64"); },
+      base64Decode(text) { return [...Buffer.from(text, "base64")]; },
+      newBlob(data) { const bytes = Buffer.from(typeof data === "string" ? Buffer.from(data, "utf8") : data); return { getBytes: () => [...bytes], getDataAsString: () => bytes.toString("utf8"), bytes }; },
+      gzip(blob) { const bytes = require("node:zlib").gzipSync(blob.bytes); return { getBytes: () => [...bytes], bytes }; },
+      ungzip(blob) { const bytes = require("node:zlib").gunzipSync(blob.bytes); return { getBytes: () => [...bytes], getDataAsString: () => bytes.toString("utf8"), bytes }; },
       getUuid() { return crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${String(uuid++).padStart(12, "0")}`; },
       formatDate() { return "2026-12-23"; }
     },
@@ -71,7 +76,11 @@ function makeContext(options = {}) {
     LockService: { getScriptLock() { return { tryLock: () => true, releaseLock() {} }; } },
     CacheService: {
       getScriptCache() {
-        return { get: key => cache.get(key) || null, put: (key, value) => cache.set(key, value), remove: key => cache.delete(key) };
+        return {
+          get: key => cache.get(key) || null, put: (key, value) => cache.set(key, value), remove: key => cache.delete(key),
+          getAll: keys => Object.fromEntries(keys.filter(key => cache.has(key)).map(key => [key, cache.get(key)])),
+          putAll: values => Object.entries(values).forEach(([key, value]) => cache.set(key, value))
+        };
       }
     },
     console
@@ -165,10 +174,15 @@ test("expired or fake sessions are reported as expired", () => {
   assert.equal(result.expired, true);
 });
 
-test("search needs name and father name, finds across centres, own centre first, masks other mobiles", () => {
+test("search by name alone (3+ letters), father optional, own centre first, masks other mobiles", () => {
   const { context, spreadsheets } = makeContext();
   const token = login(context, spreadsheets, "09150207401");
-  assert.equal(call(context, { action: "search", token, name: "RAM", father: "" }).ok, false);
+  assert.equal(call(context, { action: "search", token, name: "RA" }).ok, false, "too short");
+  const byName = call(context, { action: "search", token, name: "ram" });
+  assert.equal(byName.ok, true, byName.error);
+  assert.equal(byName.total, 3, "RAM KUMAR x2 and RAMESH, no father needed");
+  assert.equal(byName.students[0].own, true);
+  assert.equal(byName.students[1].name, "RAMESH", "same district before other districts");
   const result = call(context, { action: "search", token, name: "kumar ram", father: "shyam" });
   assert.equal(result.ok, true);
   assert.equal(result.total, 2);
@@ -309,4 +323,65 @@ test("centre status: NIOS login received and training needed are saved once per 
   const c1 = report.find(c => c.udise === "09150207401"), c2 = report.find(c => c.udise === "09150207402");
   assert.equal(c1.login, "Yes"); assert.equal(c1.training, "Yes"); assert.ok(c1.statusOn);
   assert.equal(c2.login, ""); assert.equal(c2.training, "");
+});
+
+test("the mapped list is cached (gzipped chunks) and searches use the cache", () => {
+  const { context, spreadsheets } = makeContext();
+  const token = login(context, spreadsheets, "09150207401");
+  assert.equal(call(context, { action: "search", token, name: "ramesh" }).total, 1);
+  assert.ok(spreadsheets.cache.get("mis:students"), "cache written");
+  spreadsheets.source.sheets["All Student Data"].rows.push(
+    ["21200000009", "AGRA", "Block", "09000000000", "Old School", "RAMESH NEW", "MALE", "", "", "X", "10", "2024-25", "Not Studying", "Own school", "09150207401", "Centre One"]);
+  assert.equal(call(context, { action: "search", token, name: "ramesh" }).total, 1, "served from cache");
+  spreadsheets.cache.delete("mis:students");
+  assert.equal(call(context, { action: "search", token, name: "ramesh" }).total, 2, "re-read after the cache expires");
+  const found = call(context, { action: "search", token, name: "ramesh" }).students.find(s => s.pen === "21200000002");
+  assert.equal(found.father, "MOHAN"); assert.equal(found.listedName, "Centre Two"); assert.equal(found.mobile, "XXXXXX0002");
+});
+
+test("admin pending list: only NIOS-pending entries, with list details for NIOS", () => {
+  const { context, spreadsheets } = makeContext({ adminPassword: "a-long-admin-password" });
+  const one = login(context, spreadsheets, "09150207401");
+  assert.equal(call(context, { action: "add", token: one, pen: "21200000001", nios: false }).ok, true);
+  assert.equal(call(context, { action: "add", token: one, pen: "21200000002", nios: true }).ok, true);
+  assert.equal(call(context, { action: "add", token: one, name: "NEW CHILD", father: "NEW FATHER", mobile: "9812345678", nios: false }).ok, true);
+  assert.equal(call(context, { action: "pendingList", token: one }).ok, false, "centres cannot download it");
+  const admin = call(context, { action: "adminLogin", password: "a-long-admin-password" });
+  const list = call(context, { action: "pendingList", token: admin.token }).students;
+  assert.equal(list.length, 2);
+  const listed = list.find(s => s.pen === "21200000001");
+  assert.equal(listed.mother, "SITA"); assert.equal(listed.ai, "G1"); assert.equal(listed.mobile, "9876500001");
+  const fresh = list.find(s => s.type === "New");
+  assert.equal(fresh.name, "NEW CHILD"); assert.equal(fresh.mobile, "9812345678"); assert.equal(fresh.mother, "");
+});
+
+test("new student: mother and Aadhaar saved; Aadhaar validated, unique, masked for centres, full only in the pending list", () => {
+  const { context, spreadsheets } = makeContext({ adminPassword: "a-long-admin-password" });
+  const one = login(context, spreadsheets, "09150207401");
+  const valid = "234123412346"; // passes the Verhoeff check
+  assert.equal(call(context, { action: "add", token: one, name: "A CHILD", father: "A FATHER", aadhaar: "234123412345" }).ok, false, "bad check digit");
+  assert.equal(call(context, { action: "add", token: one, name: "A CHILD", father: "A FATHER", aadhaar: "1234 1234 1234" }).ok, false);
+  const added = call(context, { action: "add", token: one, name: "A CHILD", father: "A FATHER", mother: "A MOTHER", mobile: "9812345678", aadhaar: "2341 2341 2346" });
+  assert.equal(added.ok, true, added.error);
+  assert.equal(added.entry.mother, "A MOTHER"); assert.equal(added.entry.aadhaar, "XXXX XXXX 2346");
+  const row = spreadsheets.store.sheets["Students"].rows[1];
+  assert.equal(row[17], "A MOTHER"); assert.equal(row[18], valid);
+  const two = login(context, spreadsheets, "09150207402");
+  const again = call(context, { action: "add", token: two, name: "OTHER NAME", father: "OTHER", aadhaar: valid });
+  assert.equal(again.ok, false); assert.match(again.error, /Centre One/);
+  assert.equal(call(context, { action: "home", token: one }).entries[0].aadhaar, "XXXX XXXX 2346");
+  const admin = call(context, { action: "adminLogin", password: "a-long-admin-password" });
+  assert.equal(call(context, { action: "entries", token: admin.token }).entries[0].aadhaar, "XXXX XXXX 2346");
+  assert.equal(call(context, { action: "pendingList", token: admin.token }).students[0].aadhaar, valid);
+});
+
+test("an older Students sheet gets the new columns added at the end", () => {
+  const { context, spreadsheets } = makeContext();
+  const old = ['Record ID', 'Centre UDISE', 'Centre Name', 'District', 'Block', 'Type', 'Student PEN', 'Student Name', 'Father Name', 'Mobile No',
+    'Listed Centre UDISE', 'Listed Centre Name', 'NIOS Admission', 'NIOS Enrolment No', 'Added On', 'NIOS Admission On', 'Updated At'];
+  spreadsheets.store.sheets["Students"] = makeSheet([old.slice()]);
+  const one = login(context, spreadsheets, "09150207401");
+  const added = call(context, { action: "add", token: one, name: "B CHILD", father: "B FATHER", mother: "B MOTHER" });
+  assert.equal(added.ok, true, added.error);
+  assert.deepEqual(spreadsheets.store.sheets["Students"].rows[0].slice(-2), ["Mother Name", "Aadhaar No"]);
 });

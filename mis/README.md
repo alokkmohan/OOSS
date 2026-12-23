@@ -14,13 +14,19 @@ What it counts, per centre, district and state:
 ## How a centre uses it
 
 1. Log in with the centre's UDISE code and its 6-digit PIN.
-2. Type the student's name and father's name and search. The search covers the
-   whole mapped list (map sheet → `All Student Data`), so a student mapped to
-   another centre is found too; the centre's own students are listed first.
-3. If the student is found, press "मेरी सूची में जोड़ें". If not, add them as a new
-   student (name and father's name required, mobile optional).
-4. Choose whether the NIOS admission is done. Later, press "NIOS प्रवेश हो गया" in
-   the centre's list to update it. Entries can also be removed.
+2. Type the student's name (3+ letters). Matching students from the mapped
+   out-of-school list (map sheet → `All Student Data`, about 40k) appear in a
+   dropdown with father, mother, district, school and PEN; own centre first, then
+   the same district. The list is cached on the server for an hour (gzipped
+   chunks) so the live search does not re-read the sheet.
+3. Pick the right student. If the student is not in the list, add them with
+   "+ नया छात्र जोड़ें": name and father's name required; mother's name, mobile
+   and Aadhaar optional (Aadhaar: 12 digits with a valid check digit, unique
+   across centres, shown to centres only as XXXX XXXX 1234).
+4. Choose whether the NIOS admission is done. Pending students go to the admin's
+   NIOS pending list, which is shared with NIOS so the NIOS Mitra can complete
+   the entry. Later, press "NIOS प्रवेश हो गया" in the centre's list to update it.
+   Entries can also be removed.
 5. Answer the two "केंद्र की स्थिति" questions (yes/no): has the centre received
    its NIOS login ID / password, and does it need training. The answers can be
    changed later; one row per centre is kept.
@@ -42,8 +48,9 @@ Admin logs in with the password in the Script Property `MIS_ADMIN_PASSWORD`
 English (state officers use it); the centre side stays in Hindi. Admin sees the
 survey figures, admission totals, centre readiness (NIOS login received /
 training needed), district-wise and centre-wise tables with Sr No, and can
-download the full out-of-school list, the readiness report, the district table
-and the centre PIN list as Excel.
+download as Excel: the full out-of-school list, the NIOS pending list (with full
+Aadhaar numbers, for NIOS only), the centre NIOS login status, the centres needing
+training, the district table and the centre PIN list.
 
 ## Where things live
 
