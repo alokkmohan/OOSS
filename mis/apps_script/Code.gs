@@ -73,7 +73,7 @@ function doPost(e) {
     return misJson_(misHandle_(body));
   } catch (error) {
     console.error(error && error.stack ? error.stack : String(error));
-    return misJson_({ ok: false, error: 'Server पर काम पूरा नहीं हो सका। थोड़ी देर बाद फिर कोशिश करें।' });
+    return misJson_({ ok: false, error: 'सर्वर पर कार्य पूर्ण नहीं हो सका। कृपया कुछ समय बाद पुनः प्रयास करें।' });
   }
 }
 
@@ -88,7 +88,7 @@ function misHandle_(body) {
   }
 
   const session = misSession_(body.token);
-  if (!session) return { ok: false, expired: true, error: 'Session खत्म हो गया है। कृपया दोबारा login करें।' };
+  if (!session) return { ok: false, expired: true, error: 'सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।' };
 
   if (session.role === 'centre') {
     if (action === 'home') return misCentreHome_(session);
@@ -105,7 +105,7 @@ function misHandle_(body) {
     if (action === 'dropouts') return misDropouts_();
     if (action === 'pendingList') return misPendingList_();
   }
-  return { ok: false, error: 'यह काम इस login से नहीं हो सकता।' };
+  return { ok: false, error: 'यह कार्य इस लॉगिन से संभव नहीं है।' };
 }
 
 // ---------- login ----------
@@ -113,10 +113,10 @@ function misHandle_(body) {
 function misCentreLogin_(body) {
   const udise = misCode_(String(body.userId || '').replace(/\s/g, ''));
   const pin = String(body.password || '').replace(/\s/g, '');
-  const fail = { ok: false, error: 'UDISE code या PIN गलत है।' };
+  const fail = { ok: false, error: 'यू-डायस कोड अथवा पिन सही नहीं है।' };
   if (!/^\d{11}$/.test(udise) || !/^\d{6}$/.test(pin)) return fail;
   if (!misCheckLoginRate_('centre:' + udise)) {
-    return { ok: false, error: 'कई बार गलत PIN डाला गया। 15 मिनट बाद फिर कोशिश करें।' };
+    return { ok: false, error: 'अनेक बार गलत पिन दर्ज किया गया है। कृपया 15 मिनट बाद पुनः प्रयास करें।' };
   }
 
   const store = misStore_();
@@ -372,7 +372,7 @@ function misSearch_(session, body) {
   const fatherWords = misWords_(body.father);
   const district = misNorm_(body.district);
   if (!nameWords.length || nameWords.join('').length < 3) {
-    return { ok: false, error: 'छात्र का नाम लिखें (कम से कम 3 अक्षर)।' };
+    return { ok: false, error: 'कृपया छात्र का नाम लिखें (न्यूनतम 3 अक्षर)।' };
   }
   const added = misAddedMap_(misEntryRows_(misStore_()));
   const rank = student => student.centre === session.udise ? 0
@@ -399,14 +399,14 @@ function misAdd_(session, body) {
   const enrolment = nios ? misClean_(body.enrolment, 40) : '';
   // Every student a centre adds needs a current mobile and the full Aadhaar (proof for NIOS).
   const mobile = misMobile_(body.mobile);
-  if (!mobile) return { ok: false, error: 'छात्र का सही 10 अंकों का mobile नंबर लिखें।' };
+  if (!mobile) return { ok: false, error: 'कृपया छात्र का 10 अंकों का सही मोबाइल नंबर दर्ज करें।' };
   const aadhaar = misAadhaar_(body.aadhaar);
-  if (!aadhaar) return { ok: false, error: 'छात्र का सही 12 अंकों का Aadhaar नंबर लिखें।' };
+  if (!aadhaar) return { ok: false, error: 'कृपया छात्र का 12 अंकों का सही आधार नंबर दर्ज करें।' };
   let base;
   if (body.pen) {
     const pen = String(body.pen).trim();
     const student = misListStudents_().find(item => item.pen === pen);
-    if (!student) return { ok: false, error: 'यह छात्र सूची में नहीं मिला।' };
+    if (!student) return { ok: false, error: 'यह छात्र सूची में उपलब्ध नहीं है।' };
     base = {
       type: 'List', pen: pen, name: student.name, father: student.father, mobile: mobile,
       listedUdise: student.centre, listedName: student.centreName, mother: student.mother, aadhaar: aadhaar
@@ -415,7 +415,7 @@ function misAdd_(session, body) {
     const name = misClean_(body.name, 120);
     const father = misClean_(body.father, 120);
     if (!misWords_(name).length || !misWords_(father).length) {
-      return { ok: false, error: 'नए छात्र का नाम और पिता का नाम लिखें।' };
+      return { ok: false, error: 'कृपया नवीन छात्र का नाम एवं पिता का नाम दर्ज करें।' };
     }
     base = { type: 'New', pen: '', name: name, father: father, mobile: mobile, listedUdise: '', listedName: '',
       mother: misClean_(body.mother, 120), aadhaar: aadhaar };
@@ -424,27 +424,27 @@ function misAdd_(session, body) {
   const store = misStore_();
   const sheet = ensureMisSheet_(store, MIS_ENTRIES_TAB, MIS_ENTRY_HEADERS);
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी दूसरा काम चल रहा है। कुछ सेकंड बाद फिर कोशिश करें।' };
+  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी अन्य कार्य प्रगति पर है। कृपया कुछ क्षण बाद पुनः प्रयास करें।' };
   try {
     const rows = misEntryRows_(store);
     if (base.type === 'List') {
       const existing = rows.find(row => String(row[MIS_COL.pen]).trim() === base.pen);
       if (existing) {
         return { ok: false, error: misCode_(existing[MIS_COL.udise]) === session.udise
-          ? 'यह छात्र आपकी सूची में पहले से है।'
-          : 'यह छात्र पहले से ' + existing[MIS_COL.centreName] + ' की सूची में जुड़ा है।' };
+          ? 'यह छात्र पूर्व से आपकी सूची में दर्ज है।'
+          : 'यह छात्र पूर्व से ' + existing[MIS_COL.centreName] + ' की सूची में दर्ज है।' };
       }
     } else {
       const key = misNorm_(base.name) + '|' + misNorm_(base.father);
       const duplicate = rows.some(row => misCode_(row[MIS_COL.udise]) === session.udise &&
         misNorm_(misPlain_(row[MIS_COL.name])) + '|' + misNorm_(misPlain_(row[MIS_COL.father])) === key);
-      if (duplicate) return { ok: false, error: 'इसी नाम और पिता के नाम वाला छात्र आपकी सूची में पहले से है।' };
+      if (duplicate) return { ok: false, error: 'इसी नाम एवं पिता के नाम वाला छात्र पूर्व से आपकी सूची में दर्ज है।' };
     }
     const sameAadhaar = rows.find(row => String(row[MIS_COL.aadhaar] || '').replace(/\D/g, '') === base.aadhaar);
     if (sameAadhaar) {
       return { ok: false, error: misCode_(sameAadhaar[MIS_COL.udise]) === session.udise
-        ? 'इस Aadhaar नंबर वाला छात्र आपकी सूची में पहले से है।'
-        : 'इस Aadhaar नंबर वाला छात्र पहले से ' + sameAadhaar[MIS_COL.centreName] + ' की सूची में जुड़ा है।' };
+        ? 'इस आधार नंबर वाला छात्र पूर्व से आपकी सूची में दर्ज है।'
+        : 'इस आधार नंबर वाला छात्र पूर्व से ' + sameAadhaar[MIS_COL.centreName] + ' की सूची में दर्ज है।' };
     }
 
     const now = new Date().toISOString();
@@ -471,11 +471,11 @@ function misUpdate_(session, body) {
   const store = misStore_();
   const sheet = ensureMisSheet_(store, MIS_ENTRIES_TAB, MIS_ENTRY_HEADERS);
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी दूसरा काम चल रहा है। कुछ सेकंड बाद फिर कोशिश करें।' };
+  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी अन्य कार्य प्रगति पर है। कृपया कुछ क्षण बाद पुनः प्रयास करें।' };
   try {
     const rows = misEntryRows_(store);
     const index = rows.findIndex(row => row[MIS_COL.id] === id && misCode_(row[MIS_COL.udise]) === session.udise);
-    if (index < 0) return { ok: false, error: 'यह entry आपकी सूची में नहीं मिली।' };
+    if (index < 0) return { ok: false, error: 'यह प्रविष्टि आपकी सूची में उपलब्ध नहीं है।' };
     const row = rows[index].slice();
     row[MIS_COL.nios] = nios ? 'Yes' : 'No';
     row[MIS_COL.enrolment] = misSheetSafeText_(enrolment);
@@ -496,11 +496,11 @@ function misRemove_(session, body) {
   const store = misStore_();
   const sheet = ensureMisSheet_(store, MIS_ENTRIES_TAB, MIS_ENTRY_HEADERS);
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी दूसरा काम चल रहा है। कुछ सेकंड बाद फिर कोशिश करें।' };
+  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी अन्य कार्य प्रगति पर है। कृपया कुछ क्षण बाद पुनः प्रयास करें।' };
   try {
     const rows = misEntryRows_(store);
     const index = rows.findIndex(row => row[MIS_COL.id] === id && misCode_(row[MIS_COL.udise]) === session.udise);
-    if (index < 0) return { ok: false, error: 'यह entry आपकी सूची में नहीं मिली।' };
+    if (index < 0) return { ok: false, error: 'यह प्रविष्टि आपकी सूची में उपलब्ध नहीं है।' };
     sheet.deleteRow(index + 2);
     misAuditSafe_(store, session.udise, 'removed', id);
     return { ok: true };
@@ -532,11 +532,11 @@ function misSetStatus_(session, body) {
   const yesNo = value => value === 'Yes' || value === 'No' ? value : '';
   const login = yesNo(body.login);
   const training = yesNo(body.training);
-  if (!login || !training) return { ok: false, error: 'दोनों सवालों के लिए हाँ या नहीं चुनें।' };
+  if (!login || !training) return { ok: false, error: 'कृपया दोनों प्रश्नों के लिए हाँ अथवा नहीं का चयन करें।' };
   const store = misStore_();
   const sheet = ensureMisSheet_(store, MIS_STATUS_TAB, MIS_STATUS_HEADERS);
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी दूसरा काम चल रहा है। कुछ सेकंड बाद फिर कोशिश करें।' };
+  if (!lock.tryLock(30000)) return { ok: false, error: 'अभी अन्य कार्य प्रगति पर है। कृपया कुछ क्षण बाद पुनः प्रयास करें।' };
   try {
     const last = sheet.getLastRow();
     const codes = last > 1 ? sheet.getRange(2, 1, last - 1, 1).getDisplayValues().map(row => misCode_(row[0])) : [];

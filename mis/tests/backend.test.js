@@ -215,7 +215,7 @@ test("a listed student is added once; another centre cannot add the same student
   assert.equal(added.entry.type, "List");
   assert.equal(added.entry.listedName, "Centre Three");
   assert.equal(added.entry.nios, false);
-  assert.equal(call(context, { action: "add", ...ids(context), token: one, pen: "21200000003" }).error, "यह छात्र आपकी सूची में पहले से है।");
+  assert.equal(call(context, { action: "add", ...ids(context), token: one, pen: "21200000003" }).error, "यह छात्र पूर्व से आपकी सूची में दर्ज है।");
 
   const two = login(context, spreadsheets, "09150207402");
   const other = call(context, { action: "add", ...ids(context), token: two, pen: "21200000003" });
