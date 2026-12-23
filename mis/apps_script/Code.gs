@@ -6,6 +6,7 @@
 const MIS_SOURCE_SHEET_ID = '1_O6YJji1mC3-8n4uhz1IBZnY-4CDXDPM8jBt-tgRcMI';
 const MIS_STUDENTS_TAB = 'All Student Data';
 const MIS_CENTRES_TAB = 'Centre List';
+const MIS_ALL_STUDENTS_TAB = 'Out of Schools student';
 const MIS_STORE_PROPERTY = 'MIS_STORE_ID';
 const MIS_ADMIN_PROPERTY = 'MIS_ADMIN_PASSWORD';
 const MIS_ADMIN_MIN_LENGTH = 12;
@@ -90,6 +91,7 @@ function misHandle_(body) {
     if (action === 'report') return misReport_();
     if (action === 'entries') return { ok: true, entries: misEntryRows_(misStore_()).map(misEntryObject_) };
     if (action === 'pins') return { ok: true, pins: misPinList_(misStore_()) };
+    if (action === 'allStudents') return misAllStudents_();
   }
   return { ok: false, error: 'यह काम इस login से नहीं हो सकता।' };
 }
@@ -445,6 +447,21 @@ function misReport_() {
     udise: centre.udise, name: centre.name, district: centre.district, block: centre.block, ai: centre.ai
   }, counts.get(centre.udise) || blank()));
   return { ok: true, centres: centres };
+}
+
+// The full out-of-school list from the map sheet, as the admin downloads it.
+// Rows are returned as plain arrays to keep the response small (about 40k rows).
+function misAllStudents_() {
+  const sheet = SpreadsheetApp.openById(MIS_SOURCE_SHEET_ID).getSheetByName(MIS_ALL_STUDENTS_TAB);
+  if (!sheet) throw new Error('Out of Schools student sheet is missing.');
+  const header = misHeader_(sheet, 'Student PEN');
+  let width = header.headers.length;
+  while (width > 0 && !String(header.headers[width - 1]).trim()) width--;
+  const count = sheet.getLastRow() - header.row;
+  const rows = count > 0
+    ? sheet.getRange(header.row + 1, 1, count, width).getDisplayValues().filter(row => row.some(cell => cell !== ''))
+    : [];
+  return { ok: true, headers: header.headers.slice(0, width), rows: rows };
 }
 
 // ---------- store helpers ----------

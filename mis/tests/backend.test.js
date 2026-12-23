@@ -102,6 +102,12 @@ function makeContext(options = {}) {
       ["0916", "MATHURA", "BLOCK THREE", "09160100001", "Centre Three", "", ""]
     ])
   });
+  spreadsheets.source.sheets["Out of Schools student"] = makeSheet([
+    ["Student PEN", "District Name", "Student Name", "Father Name", "Current Status", "", ""],
+    ["21200000001", "AGRA", "RAM KUMAR", "SHYAM LAL", "Not Studying", "", ""],
+    ["", "", "", "", "", "", ""],
+    ["21200000002", "AGRA", "RAMESH", "MOHAN", "Not Studying", "", ""]
+  ]);
   spreadsheets.store = makeSpreadsheet({});
   properties.set("MIS_STORE_ID", "store");
   if (options.adminPassword) properties.set("MIS_ADMIN_PASSWORD", options.adminPassword);
@@ -242,6 +248,11 @@ test("admin report counts list/new and NIOS done/pending per centre; centres can
   assert.equal(report.centres.length, 3);
   assert.equal(call(context, { action: "entries", token: admin.token }).entries.length, 2);
   assert.equal(call(context, { action: "pins", token: admin.token }).pins.length, 3);
+  const all = call(context, { action: "allStudents", token: admin.token });
+  assert.deepEqual(all.headers, ["Student PEN", "District Name", "Student Name", "Father Name", "Current Status"]);
+  assert.equal(all.rows.length, 2, "blank rows dropped");
+  assert.equal(all.rows[1][2], "RAMESH");
+  assert.equal(call(context, { action: "allStudents", token: one }).ok, false, "centres cannot download the full list");
 });
 
 test("short admin passwords in Script Properties never allow login", () => {

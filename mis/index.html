@@ -168,7 +168,7 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
       <div class="card topline">
         <div><h2>Admin — पूरे प्रदेश की स्थिति</h2><p class="muted">केंद्रों द्वारा भरी गई जानकारी</p></div>
         <div class="actions">
-          <button class="secondary" type="button" id="adminExcel">सभी छात्र Excel</button>
+          <button class="secondary" type="button" id="adminExcel">सभी छात्र Excel (Out of School सूची)</button>
           <button class="secondary" type="button" id="pinExcel">केंद्र PIN सूची Excel</button>
           <button class="plain" type="button" data-logout>Logout</button>
         </div>
@@ -489,18 +489,38 @@ function renderCentres(){
     (rows.length ? rows.map(c => `<tr><td>${esc(c.district)}</td><td>${esc(c.block)}</td><td>${esc(c.name)}</td><td>${esc(c.udise)}</td>${["total","list","fresh","nios","pending"].map(k => `<td class="num">${fmt(c[k])}</td>`).join("")}</tr>`).join("")
       : `<tr><td colspan="9">कोई केंद्र नहीं मिला।</td></tr>`) + `</tbody>`;
 }
+// "सभी छात्र" = the map sheet's "Out of Schools student" tab, with each student's
+// admission status from the MIS added at the end. New students (not in that list)
+// go to their own sheet.
 async function adminExcel(button){
+  say($("adminMessage"), "सभी छात्रों की सूची तैयार हो रही है (लगभग 40,000 छात्र) — 20-40 सेकंड लग सकते हैं…");
   await busy(button, async () => {
     try {
-      const entries = (await api({action:"entries", token:state.token})).entries;
-      const head = ["ज़िला", "ब्लॉक", "केंद्र", "केंद्र UDISE", ...ENTRY_HEAD];
-      const rows = entries.sort((a, b) => a.district.localeCompare(b.district) || a.centreName.localeCompare(b.centreName))
-        .map((x, i) => [x.district, x.block, x.centreName, x.udise, ...entryRow(x, i)]);
+      const [all, entriesResult] = await Promise.all([
+        api({action:"allStudents", token:state.token}),
+        api({action:"entries", token:state.token})
+      ]);
+      const entries = entriesResult.entries, byPen = new Map();
+      entries.forEach(x => { if (x.pen) byPen.set(String(x.pen).trim(), x); });
+      const penCol = all.headers.indexOf("Student PEN");
+      const head = [...all.headers, "केंद्र पर आया", "किस केंद्र पर आया", "केंद्र UDISE", "आया (तिथि)", "NIOS प्रवेश", "NIOS प्रवेश तिथि", "Enrolment / Reference"];
+      let came = 0, done = 0;
+      const rows = all.rows.map(r => {
+        const x = byPen.get(String(r[penCol] || "").trim());
+        if (!x) return [...r, "नहीं", "", "", "", "", "", ""];
+        came++; if (x.nios) done++;
+        return [...r, "हाँ", x.centreName, x.udise, dmy(x.addedOn), x.nios ? "हो गया" : "बाकी", dmy(x.niosOn), x.enrolment];
+      });
+      const fresh = entries.filter(x => x.type !== "List")
+        .sort((a, b) => a.district.localeCompare(b.district) || a.centreName.localeCompare(b.centreName))
+        .map((x, i) => [i + 1, x.district, x.block, x.centreName, x.udise, x.name, x.father, x.mobile, dmy(x.addedOn), x.nios ? "हो गया" : "बाकी", dmy(x.niosOn), x.enrolment]);
       const crow = c => [c.district, c.block, c.name, c.udise, c.ai, c.total, c.list, c.fresh, c.nios, c.pending];
       writeExcel([
         ["सभी छात्र", [head, ...rows]],
+        ["नए छात्र (सूची से बाहर)", [["क्रम","ज़िला","ब्लॉक","केंद्र","केंद्र UDISE","छात्र का नाम","पिता का नाम","Mobile","आया (तिथि)","NIOS प्रवेश","NIOS प्रवेश तिथि","Enrolment / Reference"], ...fresh]],
         ["केंद्रवार", [["ज़िला","ब्लॉक","केंद्र","UDISE","NIOS AI","कुल आए","सूची वाले","नए","NIOS हो गया","बाकी"], ...state.report.map(crow)]]
-      ], `NIOS MIS - सभी छात्र - ${entries.length}.xlsx`);
+      ], `Out of School Students - ${rows.length} - प्रवेश स्थिति सहित.xlsx`);
+      say($("adminMessage"), `Excel बन गया: ${fmt(rows.length)} छात्र (इनमें ${fmt(came)} केंद्र पर आए, ${fmt(done)} का NIOS प्रवेश हुआ) और ${fmt(fresh.length)} नए छात्र।`, "ok");
     } catch (e) { say($("adminMessage"), e.message, "err"); }
   });
 }
