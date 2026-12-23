@@ -173,10 +173,17 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
           <button class="plain" type="button" data-logout>Logout</button>
         </div>
       </div>
-      <div class="stats" id="adminStats"></div>
+      <section class="card">
+        <div class="section-head"><h2>सर्वे (Collect) की स्थिति</h2><span class="muted" id="surveyAsOf"></span></div>
+        <div class="stats" id="surveyStats"></div>
+      </section>
+      <section class="card">
+        <h2>केंद्रों पर प्रवेश की स्थिति</h2>
+        <div class="stats" id="adminStats"></div>
+      </section>
       <p class="msg" id="adminMessage" role="status" aria-live="polite"></p>
       <section class="card">
-        <h2>ज़िलेवार</h2>
+        <div class="section-head"><h2>ज़िलेवार — सर्वे और प्रवेश</h2><button class="secondary" type="button" id="districtExcel">ज़िलेवार Excel</button></div>
         <div class="table-wrap"><table id="districtTable"></table></div>
       </section>
       <section class="card">
@@ -405,29 +412,74 @@ function centreExcel(){
 }
 
 // ---------- admin ----------
+// Survey figures come from the same public APIs as /dashboard: the collect summary
+// (surveyed, studying) and the map's dash counts (Not Studying = students mapped to
+// a centre, Willing), so every page shows the same Not Studying number.
+const COLLECT_API = "https://script.google.com/macros/s/AKfycbw8ed5OgXFF4AXphe6qQumKq0htcOeY4D-5L4LNiJcUcDgINrHHwDenNE06LQ-IRdMi5Q/exec?action=summary";
+const MAP_DASH_API = "https://script.google.com/macros/s/AKfycbxxOho9vf1BtsKzfV0EtxybtDoOsCK8SMI7k0EgX14ZAas_dKAuRKoL7YjfShu-WN-mAg/exec?action=dash";
+async function getJson(url){
+  const r = await fetch(url, {referrerPolicy:"no-referrer"});
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const body = await r.json();
+  if (!body.ok) throw new Error(body.error || "data नहीं मिला");
+  return body;
+}
 async function loadAdmin(){
   $("adminView").hidden = false;
-  say($("adminMessage"), "रिपोर्ट लाई जा रही है…");
-  try { state.report = (await api({action:"report", token:state.token})).centres; say($("adminMessage"), ""); }
-  catch (e) { say($("adminMessage"), e.message, "err"); }
+  state.report = []; state.survey = null; state.dash = null;
+  say($("adminMessage"), "रिपोर्ट और सर्वे के आँकड़े लाए जा रहे हैं…");
   renderAdmin();
+  const problems = [];
+  await Promise.all([
+    api({action:"report", token:state.token}).then(r => { state.report = r.centres; renderAdmin(); }).catch(e => problems.push("प्रवेश: " + e.message)),
+    getJson(COLLECT_API).then(r => { state.survey = r.data; renderAdmin(); }).catch(e => problems.push("सर्वे: " + e.message)),
+    getJson(MAP_DASH_API).then(r => { state.dash = r; renderAdmin(); }).catch(e => problems.push("Map: " + e.message))
+  ]);
+  say($("adminMessage"), problems.length ? "कुछ आँकड़े नहीं आए — " + problems.join(" · ") : "", problems.length ? "err" : "");
 }
 function sum(rows, k){ return rows.reduce((a, r) => a + Number(r[k] || 0), 0); }
+const pct = (n, d) => d ? Math.round(n / d * 1000) / 10 + "%" : "";
+const stat = ([l, v, k, sub]) => `<div class="stat ${k || ""}"><span>${l}</span><b>${v}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+const dkey = s => String(s || "").toUpperCase().replace(/[^A-Z]/g, "");
+function districtRows(){
+  const rows = new Map();
+  const row = name => { const k = dkey(name); if (!rows.has(k)) rows.set(k, {district:name, collected:0, studying:0, notStudying:0, willing:0, centres:0, active:0, total:0, list:0, fresh:0, nios:0, pending:0}); return rows.get(k); };
+  const sv = state.survey && state.survey.districtBreakdown || {};
+  Object.keys(sv).forEach(d => { const r = row(d); r.collected = sv[d].collected || 0; r.studying = sv[d].studying || 0; });
+  const ds = state.dash && state.dash.districts || {};
+  Object.keys(ds).forEach(d => { const r = row(d); r.notStudying = ds[d].notStudying || 0; r.willing = ds[d].willing || 0; });
+  state.report.forEach(c => { const r = row(c.district); r.centres++; if (c.total) r.active++; ["total","list","fresh","nios","pending"].forEach(k => r[k] += c[k]); });
+  return [...rows.values()].sort((a, b) => b.total - a.total || b.notStudying - a.notStudying || a.district.localeCompare(b.district));
+}
+const DISTRICT_HEAD = ["ज़िला", "सर्वे हुए", "पढ़ रहे", "नहीं पढ़ रहे (केंद्र से जुड़े)", "पढ़ना चाहते", "केंद्र", "entry वाले केंद्र", "केंद्र पर आए", "सूची वाले", "नए", "NIOS हो गया", "NIOS बाकी"];
+const DISTRICT_KEYS = ["collected","studying","notStudying","willing","centres","active","total","list","fresh","nios","pending"];
 function renderAdmin(){
-  const r = state.report, active = r.filter(c => c.total > 0).length;
+  const s = state.survey, d = state.dash, dash = "…";
+  $("surveyAsOf").textContent = s && s.generatedAt ? "आँकड़े: " + new Date(s.generatedAt).toLocaleString("en-IN") : "";
+  $("surveyStats").innerHTML = [
+    ["सर्वे का लक्ष्य", s ? fmt(s.targetTotal) : dash, ""],
+    ["सर्वे हुए", s ? fmt(s.collected) : dash, "", s ? pct(s.collected, s.targetTotal) + " लक्ष्य का" : ""],
+    ["पढ़ रहे", s ? fmt(s.studying) : dash, "ok"],
+    ["नहीं पढ़ रहे (केंद्र से जुड़े)", d ? fmt(d.notStudying) : dash, "warn"],
+    ["पढ़ना चाहते", d ? fmt(d.willing) : dash, "", d ? pct(d.willing, d.notStudying) + " नहीं पढ़ रहे का" : ""]
+  ].map(stat).join("");
+  const r = state.report, active = r.filter(c => c.total > 0).length, came = sum(r, "total");
   $("adminStats").innerHTML = [
-    ["केंद्र जिन्होंने entry की", `${fmt(active)} / ${fmt(r.length)}`, ""], ["कुल आए छात्र", fmt(sum(r, "total")), ""],
+    ["केंद्र जिन्होंने entry की", `${fmt(active)} / ${fmt(r.length)}`, ""], ["केंद्र पर आए छात्र", fmt(came), ""],
     ["सूची वाले", fmt(sum(r, "list")), ""], ["नए", fmt(sum(r, "fresh")), ""],
-    ["NIOS में प्रवेश हो गया", fmt(sum(r, "nios")), "ok"], ["NIOS प्रवेश बाकी", fmt(sum(r, "pending")), "warn"]
-  ].map(([l, v, k]) => `<div class="stat ${k}"><span>${l}</span><b>${v}</b></div>`).join("");
-  const districts = new Map();
-  r.forEach(c => { const d = districts.get(c.district) || {district:c.district, centres:0, active:0, total:0, list:0, fresh:0, nios:0, pending:0};
-    d.centres++; if (c.total) d.active++; ["total","list","fresh","nios","pending"].forEach(k => d[k] += c[k]); districts.set(c.district, d); });
-  const drows = [...districts.values()].sort((a, b) => b.total - a.total || a.district.localeCompare(b.district));
-  const nums = ["total","list","fresh","nios","pending"];
-  $("districtTable").innerHTML = `<thead><tr><th>ज़िला</th><th class="num">केंद्र</th><th class="num">entry वाले केंद्र</th><th class="num">कुल आए</th><th class="num">सूची वाले</th><th class="num">नए</th><th class="num">NIOS हो गया</th><th class="num">बाकी</th></tr></thead><tbody>` +
-    drows.map(d => `<tr><td>${esc(d.district)}</td><td class="num">${fmt(d.centres)}</td><td class="num">${fmt(d.active)}</td>${nums.map(k => `<td class="num">${fmt(d[k])}</td>`).join("")}</tr>`).join("") + `</tbody>`;
+    ["NIOS में प्रवेश हो गया", fmt(sum(r, "nios")), "ok", came ? pct(sum(r, "nios"), came) + " आए छात्रों का" : ""],
+    ["NIOS प्रवेश बाकी", fmt(sum(r, "pending")), "warn"]
+  ].map(stat).join("");
+  const rows = districtRows(), total = {district:"कुल"}; DISTRICT_KEYS.forEach(k => total[k] = sum(rows, k));
+  const tr = (x, bold) => `<tr>${bold ? `<th>${esc(x.district)}</th>` : `<td>${esc(x.district)}</td>`}${DISTRICT_KEYS.map(k => `<td class="num">${bold ? "<b>" + fmt(x[k]) + "</b>" : fmt(x[k])}</td>`).join("")}</tr>`;
+  $("districtTable").innerHTML = `<thead><tr>${DISTRICT_HEAD.map((h, i) => `<th${i ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(x => tr(x)).join("") + (rows.length ? tr(total, true) : "") + `</tbody>`;
   renderCentres();
+}
+function districtExcel(){
+  const rows = districtRows();
+  writeExcel([["ज़िलेवार", [DISTRICT_HEAD, ...rows.map(x => [x.district, ...DISTRICT_KEYS.map(k => x[k])]), ["कुल", ...DISTRICT_KEYS.map(k => sum(rows, k))]]]],
+    `NIOS - ज़िलेवार सर्वे और प्रवेश - ${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 function renderCentres(){
   const q = $("centreFilter").value.trim().toLowerCase();
@@ -481,6 +533,7 @@ $("entriesExcel").addEventListener("click", centreExcel);
 $("centreFilter").addEventListener("input", renderCentres);
 $("adminExcel").addEventListener("click", e => adminExcel(e.currentTarget));
 $("pinExcel").addEventListener("click", e => pinExcel(e.currentTarget));
+$("districtExcel").addEventListener("click", districtExcel);
 document.addEventListener("click", e => {
   const add = e.target.closest("[data-add]"), done = e.target.closest("[data-done]"), edit = e.target.closest("[data-edit]"), rm = e.target.closest("[data-remove]");
   if (add) { const [g, i] = add.dataset.add.split(":"); openForm({mode:"list", student:(g === "r" ? state.results : state.list)[Number(i)]}); }
