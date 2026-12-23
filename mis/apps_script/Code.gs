@@ -378,13 +378,18 @@ function misSearch_(session, body) {
   const rank = student => student.centre === session.udise ? 0
     : misNorm_(student.district) === misNorm_(session.district) ? 1 : 2;
   const startsWith = student => misWords_(student.name)[0] && misWords_(student.name)[0].indexOf(nameWords[0]) === 0 ? 0 : 1;
-  const hits = misListStudents_().filter(student =>
-    misMatches_(student.name, nameWords) && (!fatherWords.length || misMatches_(student.father, fatherWords)) &&
-    (!district || misNorm_(student.district) === district))
+  const matched = misListStudents_().filter(student =>
+    misMatches_(student.name, nameWords) && (!fatherWords.length || misMatches_(student.father, fatherWords)));
+  // District counts are for the name (and father) match, before the district filter,
+  // so the centre only sees districts where such a student exists.
+  const districts = {};
+  matched.forEach(student => { if (student.district) districts[student.district] = (districts[student.district] || 0) + 1; });
+  const hits = matched.filter(student => !district || misNorm_(student.district) === district)
     .sort((a, b) => rank(a) - rank(b) || startsWith(a) - startsWith(b) || a.name.localeCompare(b.name));
   return {
     ok: true,
     total: hits.length,
+    districts: districts,
     students: hits.slice(0, MIS_SEARCH_LIMIT).map(student => misPublicStudent_(student, session, added))
   };
 }

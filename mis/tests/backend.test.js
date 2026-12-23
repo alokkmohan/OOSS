@@ -192,7 +192,10 @@ test("search by name alone (3+ letters), father optional, own centre first, mask
   assert.equal(byName.total, 3, "RAM KUMAR x2 and RAMESH, no father needed");
   assert.equal(byName.students[0].own, true);
   assert.equal(byName.students[1].name, "RAMESH", "same district before other districts");
-  assert.equal(call(context, { action: "search", token, name: "ram", district: "mathura" }).total, 1, "district narrows");
+  const inMathura = call(context, { action: "search", token, name: "ram", district: "mathura" });
+  assert.equal(inMathura.total, 1, "district narrows");
+  assert.deepEqual(inMathura.districts, { AGRA: 2, MATHURA: 1 }, "district counts ignore the district filter");
+  assert.deepEqual(call(context, { action: "search", token, name: "ramesh" }).districts, { AGRA: 1 }, "only districts with a match");
   assert.equal(call(context, { action: "search", token, name: "ram", father: "mohan" }).total, 1, "father narrows");
   assert.deepEqual(call(context, { action: "home", token }).districts, ["AGRA", "MATHURA"]);
   const result = call(context, { action: "search", token, name: "kumar ram", father: "shyam" });

@@ -200,8 +200,8 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
               <span class="spin" id="searchSpin" hidden></span></div>
             <div class="field"><label for="sFather">पिता का नाम <small>(सूची छोटी करने के लिए)</small></label>
               <input id="sFather" maxlength="80" autocomplete="off" spellcheck="false" placeholder="जैसे: ram"></div>
-            <div class="field"><label for="sDistrict">ज़िला <small>(अगर पता हो)</small></label>
-              <select id="sDistrict"><option value="">सभी ज़िले</option></select></div>
+            <div class="field"><label for="sDistrict">ज़िला <small>(जिन ज़िलों में यह नाम मिला)</small></label>
+              <select id="sDistrict" disabled><option value="">पहले नाम लिखें</option></select></div>
           </div>
           <div class="suggest" id="suggest" role="listbox" aria-label="मिलते हुए छात्र" hidden></div>
         </div>
@@ -396,10 +396,6 @@ async function loadCentre(){
   try {
     const r = await api({action:"home", token:state.token});
     state.entries = r.entries; state.list = r.list; state.status = r.status || {};
-    const own = state.centre.district, ds = r.districts || [];
-    $("sDistrict").innerHTML = `<option value="">सभी ज़िले</option>` +
-      (ds.includes(own) ? `<option value="${esc(own)}">${esc(own)} (आपका ज़िला)</option>` : "") +
-      ds.filter(d => d !== own).map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
     say($("appMessage"), "");
   } catch (e) { say($("appMessage"), e.message, "err"); }
   renderCentre();
@@ -460,21 +456,39 @@ function highlight(name, words){
     return w ? `<mark>${esc(part.slice(0, w.length))}</mark>${esc(part.slice(w.length))}` : esc(part);
   }).join("");
 }
+// The district list shows only districts where the typed name (and father) was found,
+// with counts; the centre's own district comes first.
+function fillDistricts(counts){
+  const sel = $("sDistrict"), keep = sel.value, own = state.centre && state.centre.district;
+  const names = Object.keys(counts || {});
+  if (keep && !names.includes(keep)) { counts = Object.assign({}, counts, {[keep]: 0}); names.push(keep); }
+  names.sort((a, b) => (b === own) - (a === own) || counts[b] - counts[a] || a.localeCompare(b));
+  const all = Object.values(counts || {}).reduce((x, y) => x + y, 0);
+  sel.innerHTML = `<option value="">सभी ज़िले (${fmt(all)})</option>` +
+    names.map(d => `<option value="${esc(d)}">${esc(d)} (${fmt(counts[d])})${d === own ? " · आपका ज़िला" : ""}</option>`).join("");
+  sel.value = keep; sel.disabled = false;
+}
+function clearDistricts(){ $("sDistrict").innerHTML = `<option value="">पहले नाम लिखें</option>`; $("sDistrict").value = ""; $("sDistrict").disabled = true; }
+function countByDistrict(list){ const c = {}; list.forEach(st => { if (st.district) c[st.district] = (c[st.district] || 0) + 1; }); return c; }
 function onNameInput(){
   const q = $("sName").value, words = typedWords(q);
-  const fatherWords = typedWords($("sFather").value), district = $("sDistrict").value;
+  const fatherWords = typedWords($("sFather").value);
   clearTimeout(searchTimer); searchSeq++;
   $("formPanel").hidden = true; say($("searchMessage"), "");
   if (words.join("").length < 3) {
-    state.results = []; state.searchDone = false; closeSuggest(); $("searchSpin").hidden = true;
-    if (q.trim() || fatherWords.length || district) say($("searchMessage"), "पहले छात्र का नाम लिखें (कम से कम 3 अक्षर)।");
+    state.results = []; state.searchDone = false; closeSuggest(); $("searchSpin").hidden = true; clearDistricts();
+    if (q.trim() || fatherWords.length) say($("searchMessage"), "पहले छात्र का नाम लिखें (कम से कम 3 अक्षर)।");
     return;
   }
-  // The last answer was complete and the new query only narrows it: filter in the browser.
+  const district = $("sDistrict").value;
+  // The last answer covered every district and was complete, and the new query only
+  // narrows it: filter (and recount districts) in the browser.
   const covers = (old, now) => old.length <= now.length && old.every((w, i) => now[i].startsWith(w));
   const L = lastSearch;
-  if (L && L.total === L.students.length && covers(L.words, words) && covers(L.fatherWords, fatherWords) && (!L.district || L.district === district)) {
-    state.results = L.students.filter(st => nameMatches(st.name, words) && (!fatherWords.length || nameMatches(st.father, fatherWords)) && (!district || st.district === district));
+  if (L && !L.district && L.total === L.students.length && covers(L.words, words) && covers(L.fatherWords, fatherWords)) {
+    const matched = L.students.filter(st => nameMatches(st.name, words) && (!fatherWords.length || nameMatches(st.father, fatherWords)));
+    fillDistricts(countByDistrict(matched));
+    state.results = matched.filter(st => !district || st.district === district);
     Object.assign(state, {total:state.results.length, words, fatherWords, searchDone:true});
     $("searchSpin").hidden = true; renderSuggest(); return;
   }
@@ -485,6 +499,7 @@ function onNameInput(){
       const r = await api({action:"search", token:state.token, name:q.trim(), father:$("sFather").value.trim(), district});
       if (seq !== searchSeq) return;
       lastSearch = {words, fatherWords, district, total:r.total, students:r.students};
+      fillDistricts(r.districts);
       Object.assign(state, {results:r.students, total:r.total, words, fatherWords, searchDone:true});
       renderSuggest();
     } catch (e) { if (seq === searchSeq) { closeSuggest(); say($("searchMessage"), e.message, "err"); } }
@@ -525,7 +540,7 @@ function pickStudent(i){
   if (st.addedBy) return say($("searchMessage"), `${st.name} पहले से ${st.addedBy} की सूची में जुड़ा है।`, "err");
   closeSuggest(); openForm({mode:"list", student:st});
 }
-function resetSearch(){ searchSeq++; lastSearch = null; state.results = []; state.searchDone = false; $("sName").value = ""; $("sFather").value = ""; $("sDistrict").value = ""; closeSuggest(); }
+function resetSearch(){ searchSeq++; lastSearch = null; state.results = []; state.searchDone = false; $("sName").value = ""; $("sFather").value = ""; clearDistricts(); closeSuggest(); }
 function openForm(form){
   state.form = form;
   const isNew = form.mode === "new";
