@@ -249,6 +249,18 @@ test("short admin passwords in Script Properties never allow login", () => {
   assert.equal(call(context, { action: "adminLogin", password: "short" }).ok, false);
 });
 
+test("name search matches from the start of words, not inside them", () => {
+  const { context } = makeContext();
+  const m = (target, query) => context.misMatches_(target, context.misWords_(query));
+  assert.equal(m("RAM KUMAR", "ram"), true);
+  assert.equal(m("RAMESH", "ram"), true);
+  assert.equal(m("RAM KUMAR", "kumar ram"), true);
+  assert.equal(m("RAM KUMAR", "ramkumar"), true);
+  assert.equal(m("HIMANSHU SHRAMA", "ram"), false);
+  assert.equal(m("PRAMOD KUMAR", "ram"), false);
+  assert.equal(m("R.K. SINGH", "singh"), true);
+});
+
 test("mobile helper accepts real numbers only", () => {
   const { context } = makeContext();
   assert.equal(context.misMobile_("09876543210"), "9876543210");

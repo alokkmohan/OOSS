@@ -536,9 +536,13 @@ function misWords_(value) {
     .filter(word => word.length >= 2);
 }
 
+// Every typed word must be the start of a word in the name ("RAM" matches RAM, RAMESH,
+// RAM KUMAR; not SHRAMA or PRAMOD). A typed word may also run across a space
+// ("RAMKUMAR" matches RAM KUMAR).
 function misMatches_(target, words) {
-  const text = misNorm_(target);
-  return words.every(word => text.indexOf(word) >= 0);
+  const parts = misWords_(target);
+  const joined = parts.map((part, index) => parts.slice(index).join(''));
+  return words.every(word => joined.some(tail => tail.indexOf(word) === 0));
 }
 
 function misSheetSafeText_(value) {
