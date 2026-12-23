@@ -507,7 +507,7 @@ function renderSuggest(){
   if (!state.searchDone) return closeSuggest();
   const r = state.results, words = state.words || [];
   const head = r.length ? (state.total > r.length ? `${fmt(state.total)} छात्र मिले, पहले ${r.length} दिखाए गए। सूची छोटी करने के लिए पिता का नाम या ज़िला भरें।` : `${fmt(state.total)} छात्र मिले। सही छात्र चुनें।`)
-    : "इस नाम का कोई छात्र सूची में नहीं मिला।";
+    : ((state.fatherWords || []).length || $("sDistrict").value ? "इस नाम, पिता के नाम / ज़िले से कोई छात्र नहीं मिला। पिता का नाम या ज़िला हटाकर देखें।" : "इस नाम का कोई छात्र सूची में नहीं मिला।");
   $("suggest").innerHTML = `<div class="head">${head}</div>` + r.map((st, i) => suggestOption(st, i, words)).join("") +
     `<div class="opt newopt" role="option" id="optNew" data-new aria-selected="false">+ सूची में नहीं है? इसे नया छात्र जोड़ें</div>`;
   $("suggest").hidden = false; $("sName").setAttribute("aria-expanded", "true"); activeOpt = -1;
