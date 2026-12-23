@@ -103,6 +103,10 @@ td small{display:block;color:var(--muted)}
 .mini i{display:block;height:100%;background:var(--aqua);border-radius:999px}
 .zero{color:#9aa3b5}
 .combo{position:relative}
+#newFields.locked input{background:#eef2f8;color:#1f2b44;font-weight:600;border-style:dashed;border-color:#b8c4d9;cursor:not-allowed}
+#newFields.locked label::after{content:" 🔒";font-size:.8rem}
+#newFields.locked .req{display:none}
+.hint{padding:10px 14px;border-radius:10px;background:#fff7e6;border-left:4px solid var(--yellow);font-weight:600;color:#6b4b00}
 .searchrow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,1fr);gap:10px;align-items:end}
 .searchrow input,.searchrow select{font-size:1.05rem;padding:11px 14px;border-color:#b9cdf3;background:#fff}
 .searchrow .namebox{position:relative}
@@ -212,10 +216,12 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
       <section class="card" id="formPanel" hidden aria-labelledby="formTitle">
         <div><h2 id="formTitle"></h2><p class="muted" id="formMeta"></p></div>
         <div class="formgrid" id="newFields" hidden>
-          <div class="field"><label for="nName">छात्र का नाम *</label><input id="nName" maxlength="120" autocomplete="off"></div>
-          <div class="field"><label for="nFather">पिता का नाम *</label><input id="nFather" maxlength="120" autocomplete="off"></div>
+          <div class="field" id="penField" hidden><label for="nPen">PEN</label><input id="nPen" readonly tabindex="-1"></div>
+          <div class="field"><label for="nName">छात्र का नाम <span class="req">*</span></label><input id="nName" maxlength="120" autocomplete="off"></div>
+          <div class="field"><label for="nFather">पिता का नाम <span class="req">*</span></label><input id="nFather" maxlength="120" autocomplete="off"></div>
           <div class="field"><label for="nMother">माता का नाम</label><input id="nMother" maxlength="120" autocomplete="off"></div>
         </div>
+        <p class="hint" id="idHint" hidden>अभी का mobile नंबर और Aadhaar भरें (NIOS के लिए ज़रूरी)</p>
         <div class="formgrid" id="idFields" hidden>
           <div class="field"><label for="nMobile">छात्र / अभिभावक का Mobile नंबर *</label><input id="nMobile" type="tel" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10 अंक, अभी चालू नंबर"></div>
           <div class="field"><label for="nAadhaar">छात्र का Aadhaar नंबर *</label><input id="nAadhaar" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="पूरे 12 अंक"></div>
@@ -544,15 +550,22 @@ function resetSearch(){ searchSeq++; lastSearch = null; state.results = []; stat
 function openForm(form){
   state.form = form;
   const isNew = form.mode === "new";
-  $("newFields").hidden = !isNew;
-  $("idFields").hidden = form.mode === "update";
+  const isList = form.mode === "list";
+  // A listed student's details come from the list: shown in locked boxes, not editable.
+  $("newFields").hidden = form.mode === "update";
+  $("newFields").classList.toggle("locked", isList);
+  ["nName", "nFather", "nMother"].forEach(id => { $(id).readOnly = isList; $(id).tabIndex = isList ? -1 : 0; });
+  $("penField").hidden = !isList;
+  $("idFields").hidden = $("idHint").hidden = form.mode === "update";
   $("nAadhaar").value = "";
-  if (form.mode === "list") {
+  if (isList) {
+    const st = form.student;
     $("formTitle").textContent = "सूची वाले छात्र को अपनी सूची में जोड़ें";
-    $("formMeta").textContent = `${form.student.name} · पिता ${form.student.father} · PEN ${form.student.pen} · अभी का mobile नंबर और Aadhaar भरें (NIOS के लिए ज़रूरी)`;
-    $("nMobile").value = /^\d{10}$/.test(form.student.mobile || "") ? form.student.mobile : "";
+    $("formMeta").textContent = "";
+    $("nPen").value = st.pen || ""; $("nName").value = st.name || ""; $("nFather").value = st.father || ""; $("nMother").value = st.mother || "";
+    $("nMobile").value = /^\d{10}$/.test(st.mobile || "") ? st.mobile : "";
   }
-  if (isNew) { $("formTitle").textContent = "नया छात्र जोड़ें (जो सूची में नहीं है)"; $("formMeta").textContent = "नाम, पिता का नाम, mobile और Aadhaar ज़रूरी हैं।"; $("nName").value = $("sName").value.trim(); $("nFather").value = ""; $("nMother").value = ""; $("nMobile").value = ""; }
+  if (isNew) { $("formTitle").textContent = "नया छात्र जोड़ें (जो सूची में नहीं है)"; $("formMeta").textContent = "नाम और पिता का नाम ज़रूरी हैं।"; $("nName").value = $("sName").value.trim(); $("nFather").value = ""; $("nMother").value = ""; $("nMobile").value = ""; }
   if (form.mode === "update") { $("formTitle").textContent = "NIOS प्रवेश की स्थिति बदलें"; $("formMeta").textContent = `${form.entry.name} · पिता ${form.entry.father}`; }
   const yes = form.mode === "update" ? (form.preset ?? form.entry.nios) : false;
   document.querySelector(`input[name=nios][value=${yes ? "yes" : "no"}]`).checked = true;
