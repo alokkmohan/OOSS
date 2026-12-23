@@ -426,12 +426,13 @@ async function getJson(url){
 }
 async function loadAdmin(){
   $("adminView").hidden = false;
-  state.report = []; state.survey = null; state.dash = null;
+  state.report = []; state.survey = null; state.dash = null; state.drop = null;
   say($("adminMessage"), "रिपोर्ट और सर्वे के आँकड़े लाए जा रहे हैं…");
   renderAdmin();
   const problems = [];
   await Promise.all([
     api({action:"report", token:state.token}).then(r => { state.report = r.centres; renderAdmin(); }).catch(e => problems.push("प्रवेश: " + e.message)),
+    api({action:"dropouts", token:state.token}).then(r => { state.drop = r; renderAdmin(); }).catch(e => problems.push("ड्रॉपआउट सूची: " + e.message)),
     getJson(COLLECT_API).then(r => { state.survey = r.data; renderAdmin(); }).catch(e => problems.push("सर्वे: " + e.message)),
     getJson(MAP_DASH_API).then(r => { state.dash = r; renderAdmin(); }).catch(e => problems.push("Map: " + e.message))
   ]);
@@ -443,22 +444,27 @@ const stat = ([l, v, k, sub]) => `<div class="stat ${k || ""}"><span>${l}</span>
 const dkey = s => String(s || "").toUpperCase().replace(/[^A-Z]/g, "");
 function districtRows(){
   const rows = new Map();
-  const row = name => { const k = dkey(name); if (!rows.has(k)) rows.set(k, {district:name, collected:0, studying:0, notStudying:0, willing:0, centres:0, active:0, total:0, list:0, fresh:0, nios:0, pending:0}); return rows.get(k); };
+  const row = name => { const k = dkey(name); if (!rows.has(k)) rows.set(k, {district:name, dropout:0, collected:0, surveyPending:0, studying:0, notStudying:0, willing:0, centres:0, active:0, total:0, list:0, fresh:0, nios:0, pending:0}); return rows.get(k); };
+  const dr = state.drop && state.drop.districts || {};
+  Object.keys(dr).forEach(d => { row(d).dropout = dr[d] || 0; });
   const sv = state.survey && state.survey.districtBreakdown || {};
   Object.keys(sv).forEach(d => { const r = row(d); r.collected = sv[d].collected || 0; r.studying = sv[d].studying || 0; });
   const ds = state.dash && state.dash.districts || {};
   Object.keys(ds).forEach(d => { const r = row(d); r.notStudying = ds[d].notStudying || 0; r.willing = ds[d].willing || 0; });
   state.report.forEach(c => { const r = row(c.district); r.centres++; if (c.total) r.active++; ["total","list","fresh","nios","pending"].forEach(k => r[k] += c[k]); });
-  return [...rows.values()].sort((a, b) => b.total - a.total || b.notStudying - a.notStudying || a.district.localeCompare(b.district));
+  rows.forEach(r => { r.surveyPending = Math.max(r.dropout - r.collected, 0); });
+  return [...rows.values()].sort((a, b) => b.dropout - a.dropout || a.district.localeCompare(b.district));
 }
-const DISTRICT_HEAD = ["ज़िला", "सर्वे हुए", "पढ़ रहे", "नहीं पढ़ रहे (केंद्र से जुड़े)", "पढ़ना चाहते", "केंद्र", "entry वाले केंद्र", "केंद्र पर आए", "सूची वाले", "नए", "NIOS हो गया", "NIOS बाकी"];
-const DISTRICT_KEYS = ["collected","studying","notStudying","willing","centres","active","total","list","fresh","nios","pending"];
+// Order asked for: dropouts → surveyed → survey pending → want to study → centres → admission done / pending.
+const DISTRICT_HEAD = ["ज़िला", "कुल ड्रॉपआउट", "सर्वे हुए", "सर्वे बाकी", "नहीं पढ़ रहे (केंद्र से जुड़े)", "पढ़ना चाहते", "केंद्र", "केंद्र पर आए", "NIOS प्रवेश हो गया", "NIOS प्रवेश बाकी"];
+const DISTRICT_KEYS = ["dropout","collected","surveyPending","notStudying","willing","centres","total","nios","pending"];
 function renderAdmin(){
   const s = state.survey, d = state.dash, dash = "…";
   $("surveyAsOf").textContent = s && s.generatedAt ? "आँकड़े: " + new Date(s.generatedAt).toLocaleString("en-IN") : "";
   $("surveyStats").innerHTML = [
-    ["सर्वे का लक्ष्य", s ? fmt(s.targetTotal) : dash, ""],
-    ["सर्वे हुए", s ? fmt(s.collected) : dash, "", s ? pct(s.collected, s.targetTotal) + " लक्ष्य का" : ""],
+    ["कुल ड्रॉपआउट", s ? fmt(s.targetTotal) : dash, ""],
+    ["सर्वे हुए", s ? fmt(s.collected) : dash, "", s ? pct(s.collected, s.targetTotal) + " ड्रॉपआउट का" : ""],
+    ["सर्वे बाकी", s ? fmt(Math.max(s.targetTotal - s.collected, 0)) : dash, "warn"],
     ["पढ़ रहे", s ? fmt(s.studying) : dash, "ok"],
     ["नहीं पढ़ रहे (केंद्र से जुड़े)", d ? fmt(d.notStudying) : dash, "warn"],
     ["पढ़ना चाहते", d ? fmt(d.willing) : dash, "", d ? pct(d.willing, d.notStudying) + " नहीं पढ़ रहे का" : ""]

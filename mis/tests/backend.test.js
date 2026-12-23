@@ -108,6 +108,12 @@ function makeContext(options = {}) {
     ["", "", "", "", "", "", ""],
     ["21200000002", "AGRA", "RAMESH", "MOHAN", "Not Studying", "", ""]
   ]);
+  spreadsheets["1WWifakyqkBoA922wu16bCYBZTjK2NyrxkVC_6eLBIV0"] = makeSpreadsheet({
+    "Out of School Student Status - Raw data": makeSheet([
+      ["District Name", "Block Name", "Student PEN"],
+      ["AGRA", "B1", "1"], ["AGRA", "B2", "2"], ["MATHURA", "B3", "3"], ["", "", ""]
+    ])
+  });
   spreadsheets.store = makeSpreadsheet({});
   properties.set("MIS_STORE_ID", "store");
   if (options.adminPassword) properties.set("MIS_ADMIN_PASSWORD", options.adminPassword);
@@ -253,6 +259,10 @@ test("admin report counts list/new and NIOS done/pending per centre; centres can
   assert.equal(all.rows.length, 2, "blank rows dropped");
   assert.equal(all.rows[1][2], "RAMESH");
   assert.equal(call(context, { action: "allStudents", token: one }).ok, false, "centres cannot download the full list");
+  const drop = call(context, { action: "dropouts", token: admin.token });
+  assert.equal(drop.total, 3);
+  assert.deepEqual(drop.districts, { AGRA: 2, MATHURA: 1 });
+  assert.equal(call(context, { action: "dropouts", token: admin.token }).total, 3, "served from cache");
 });
 
 test("short admin passwords in Script Properties never allow login", () => {

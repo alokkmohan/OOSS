@@ -7,6 +7,9 @@ const MIS_SOURCE_SHEET_ID = '1_O6YJji1mC3-8n4uhz1IBZnY-4CDXDPM8jBt-tgRcMI';
 const MIS_STUDENTS_TAB = 'All Student Data';
 const MIS_CENTRES_TAB = 'Centre List';
 const MIS_ALL_STUDENTS_TAB = 'Out of Schools student';
+// The survey's full dropout list (the same tab the collect app counts as its target).
+const MIS_COLLECT_SHEET_ID = '1WWifakyqkBoA922wu16bCYBZTjK2NyrxkVC_6eLBIV0';
+const MIS_DROPOUT_TAB = 'Out of School Student Status - Raw data';
 const MIS_STORE_PROPERTY = 'MIS_STORE_ID';
 const MIS_ADMIN_PROPERTY = 'MIS_ADMIN_PASSWORD';
 const MIS_ADMIN_MIN_LENGTH = 12;
@@ -92,6 +95,7 @@ function misHandle_(body) {
     if (action === 'entries') return { ok: true, entries: misEntryRows_(misStore_()).map(misEntryObject_) };
     if (action === 'pins') return { ok: true, pins: misPinList_(misStore_()) };
     if (action === 'allStudents') return misAllStudents_();
+    if (action === 'dropouts') return misDropouts_();
   }
   return { ok: false, error: 'यह काम इस login से नहीं हो सकता।' };
 }
@@ -462,6 +466,31 @@ function misAllStudents_() {
     ? sheet.getRange(header.row + 1, 1, count, width).getDisplayValues().filter(row => row.some(cell => cell !== ''))
     : [];
   return { ok: true, headers: header.headers.slice(0, width), rows: rows };
+}
+
+// District-wise count of the survey's dropout list, cached for 6 hours.
+function misDropouts_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('mis:dropouts');
+  if (cached) return JSON.parse(cached);
+  const sheet = SpreadsheetApp.openById(MIS_COLLECT_SHEET_ID).getSheetByName(MIS_DROPOUT_TAB);
+  if (!sheet) throw new Error('Dropout list sheet is missing.');
+  const header = misHeader_(sheet, 'District Name');
+  const col = header.headers.indexOf('District Name') + 1;
+  const count = sheet.getLastRow() - header.row;
+  const districts = {};
+  let total = 0;
+  if (count > 0) {
+    sheet.getRange(header.row + 1, col, count, 1).getDisplayValues().forEach(row => {
+      const district = misText_(row[0]);
+      if (!district) return;
+      districts[district] = (districts[district] || 0) + 1;
+      total++;
+    });
+  }
+  const result = { ok: true, total: total, districts: districts, generatedAt: new Date().toISOString() };
+  cache.put('mis:dropouts', JSON.stringify(result), 21600);
+  return result;
 }
 
 // ---------- store helpers ----------
