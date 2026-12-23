@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Field Data Collection (v1.38)</title>
+  <title>Field Data Collection (v1.42)</title>
   <style>
     :root {
       --navy: #1c3866; --navy-dark: #142845; --green: #16a34a; --red: #dc2626;
@@ -150,7 +150,20 @@
 
   <div class="page-header">
     <h1>Out-of-School Student: Field Data Collection</h1>
-    <p class="sub">District चुनें, फिर list में से student का status भरें। <span class="badge-v136" style="background:#1c3866;color:#fff;font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;">Version: v1.41</span><span id="pendingBadge" onclick="manualSyncPending()" style="display:none; background:#d97706; color:#fff; font-size:0.75rem; font-weight:700; padding:2px 10px; border-radius:10px; margin-left:6px; cursor:pointer;" title="Click to sync with Google Sheet now"></span></p>
+    <p class="sub">अपने विद्यालय का UDISE code डालें (या District चुनें), फिर list में से student का status भरें। <span class="badge-v136" style="background:#1c3866;color:#fff;font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;">Version: v1.42</span><span id="pendingBadge" onclick="manualSyncPending()" style="display:none; background:#d97706; color:#fff; font-size:0.75rem; font-weight:700; padding:2px 10px; border-radius:10px; margin-left:6px; cursor:pointer;" title="Click to sync with Google Sheet now"></span></p>
+  </div>
+
+  <div class="card" id="udiseCard" style="border:2px solid var(--navy);">
+    <div class="filters">
+      <div class="field">
+        <label for="udiseEntry" style="font-size:0.92rem;color:var(--navy);">🏫 अपने विद्यालय का UDISE code डालें</label>
+        <input type="text" id="udiseEntry" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="11 अंकों का UDISE code">
+      </div>
+      <div class="field" style="flex:0 0 auto;min-width:0;">
+        <button type="button" id="udiseGo">छात्र दिखाएँ</button>
+      </div>
+    </div>
+    <p id="udiseMsg" role="status" aria-live="polite" style="margin-top:8px;font-size:0.86rem;color:var(--muted);">आपके विद्यालय के जिन छात्रों का सर्वे अभी बाकी है, वे नीचे दिखेंगे। हर छात्र के आगे “वर्तमान स्थिति” दबाकर जानकारी भरें।</p>
   </div>
 
   <div class="card">
@@ -165,7 +178,7 @@
   <div class="card">
     <div class="filters">
       <div class="field">
-        <label>District *</label>
+        <label>District * <span style="font-weight:400;">(या ऊपर UDISE डालें)</span></label>
         <select id="districtSelect"><option value="">Loading...</option></select>
       </div>
       <div class="field">
@@ -1281,6 +1294,71 @@
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[c]));
     }
+  </script>
+  <script>
+    // School entry by UDISE: the first 4 digits of a UDISE code give the district
+    // (checked against the map's Centre List and all mapped students). Opening a
+    // school reuses the normal district/school flow above, with completed students
+    // hidden, so saving works exactly as before.
+    const DISTRICT_BY_UDISE_PREFIX = {"0901":"SAHARANPUR","0902":"MUZAFFARNAGAR","0903":"BIJNOR","0904":"MORADABAD","0905":"RAMPUR","0906":"JYOTIBA PHULE NAGAR (AMROHA)","0907":"MEERUT","0908":"BAGHPAT","0909":"GHAZIABAD","0910":"GAUTAM BUDDHA NAGAR","0911":"BULANDSHAHR","0912":"ALIGARH","0913":"HATHRAS","0914":"MATHURA","0915":"AGRA","0916":"FIROZABAD","0917":"ETAH","0918":"MAINPURI","0919":"BUDAUN","0920":"BAREILLY","0921":"PILIBHIT","0922":"SHAHJAHANPUR","0923":"KHERI","0924":"SITAPUR","0925":"HARDOI","0926":"UNNAO","0927":"LUCKNOW","0928":"RAE BARELI","0929":"FARRUKHABAD","0930":"KANNAUJ","0931":"ETAWAH","0932":"AURAIYA","0933":"KANPUR DEHAT","0934":"KANPUR NAGAR","0935":"JALAUN","0936":"JHANSI","0937":"LALITPUR","0938":"HAMIRPUR (U.P.)","0939":"MAHOBA","0940":"BANDA","0941":"CHITRAKOOT","0942":"FATEHPUR","0943":"PRATAPGARH","0944":"KAUSHAMBI","0945":"PRAYAGRAJ","0946":"BARABANKI","0947":"FAIZABAD","0948":"AMBEDKAR NAGAR","0949":"SULTANPUR","0950":"BAHRAICH","0951":"SHRAWASTI","0952":"BALRAMPUR","0953":"GONDA","0954":"SIDDHARTHNAGAR","0955":"BASTI","0956":"SANT KABIR NAGAR","0957":"MAHARAJGANJ","0958":"GORAKHPUR","0959":"KUSHINAGAR","0960":"DEORIA","0961":"AZAMGARH","0962":"MAU","0963":"BALLIA","0964":"JAUNPUR","0965":"GHAZIPUR","0966":"CHANDAULI","0967":"VARANASI","0968":"SAMBHAL (BHIM NAGAR)","0969":"MIRZAPUR","0970":"SONBHADRA","0971":"BHADOI","0972":"KASGANJ","0973":"AMETHI - CSM NAGAR","0974":"SHAMLI (PRABUDH NAGAR)","0975":"HAPUR (PANCHSHEEL NAGAR)"};
+    const normUdise = v => { const d = String(v == null ? '' : v).replace(/\D/g, ''); return d.length === 10 ? '0' + d : d; };
+
+    function udiseMessage(text, kind) {
+      const el = document.getElementById('udiseMsg');
+      el.textContent = text;
+      el.style.color = kind === 'err' ? 'var(--red)' : kind === 'ok' ? 'var(--green)' : 'var(--muted)';
+      el.style.fontWeight = kind ? '600' : '400';
+    }
+
+    async function openSchoolByUdise() {
+      const btn = document.getElementById('udiseGo');
+      const code = normUdise(document.getElementById('udiseEntry').value);
+      if (!/^\d{11}$/.test(code)) return udiseMessage('कृपया 11 अंकों का सही UDISE code डालें।', 'err');
+      const district = DISTRICT_BY_UDISE_PREFIX[code.slice(0, 4)];
+      if (!district) return udiseMessage('यह UDISE code उत्तर प्रदेश के किसी ज़िले का नहीं है। कृपया code जाँचें।', 'err');
+
+      btn.disabled = true;
+      udiseMessage(`${district} ज़िले की छात्र सूची लाई जा रही है… (पहली बार में कुछ सेकंड लग सकते हैं)`);
+      try {
+        const all = await loadDistrictData(district);
+        const mine = (all || []).filter(s => normUdise(s.udise) === code);
+        if (!mine.length) return udiseMessage(`UDISE ${code} वाले विद्यालय का कोई छात्र सूची में नहीं है। कृपया code जाँचें।`, 'err');
+
+        localStorage.setItem('collectSchoolUdise', code);
+        const hide = document.getElementById('chkHideCompleted');
+        hide.checked = true;
+        const dSel = document.getElementById('districtSelect');
+        if (![...dSel.options].some(o => o.value === district)) dSel.add(new Option(district, district));
+        dSel.value = district;
+        dSel.dispatchEvent(new Event('change'));
+        await new Promise(r => setTimeout(r, 50));   // district data is cached, so the handler finishes at once
+
+        const school = mine[0].school || '';
+        const pending = mine.filter(s => !isStudentRecorded(s)).length;
+        if (!pending) {
+          return udiseMessage(`🎉 ${school}: सभी ${mine.length} छात्रों का सर्वे पूरा हो चुका है। कोई छात्र बाकी नहीं है।`, 'ok');
+        }
+        const sSel = document.getElementById('schoolSelect');
+        sSel.value = String(mine[0].udise).trim();
+        sSel.dispatchEvent(new Event('change'));
+        udiseMessage(`${school} (${district}): ${pending} छात्रों का सर्वे बाकी है (कुल ${mine.length})। नीचे हर छात्र के आगे “वर्तमान स्थिति” दबाएँ।`, 'ok');
+        setTimeout(() => document.querySelector('.table-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+      } catch (err) {
+        udiseMessage('छात्र सूची नहीं आ सकी: ' + (err.message || err) + ' — कृपया दोबारा कोशिश करें।', 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('udiseGo').addEventListener('click', openSchoolByUdise);
+    document.getElementById('udiseEntry').addEventListener('keydown', e => { if (e.key === 'Enter') openSchoolByUdise(); });
+    (function prefillUdise() {
+      const fromUrl = normUdise(new URLSearchParams(location.search).get('udise'));
+      const saved = localStorage.getItem('collectSchoolUdise') || '';
+      const code = /^\d{11}$/.test(fromUrl) ? fromUrl : saved;
+      if (code) document.getElementById('udiseEntry').value = code;
+      if (/^\d{11}$/.test(fromUrl)) openSchoolByUdise();
+    })();
   </script>
 </body>
 </html>
