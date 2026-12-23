@@ -358,16 +358,19 @@ function misCentreHome_(session) {
   const entries = rows.filter(row => misCode_(row[MIS_COL.udise]) === session.udise)
     .map(misEntryObject_)
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-  const list = misListStudents_().filter(student => student.centre === session.udise)
+  const all = misListStudents_();
+  const list = all.filter(student => student.centre === session.udise)
     .map(student => misPublicStudent_(student, session, added))
     .sort((a, b) => a.name.localeCompare(b.name));
-  return { ok: true, entries: entries, list: list, status: misStatusMap_(misStore_()).get(session.udise) || misBlankStatus_() };
+  const districts = Array.from(new Set(all.map(student => student.district).filter(Boolean))).sort();
+  return { ok: true, entries: entries, list: list, districts: districts, status: misStatusMap_(misStore_()).get(session.udise) || misBlankStatus_() };
 }
 
 function misSearch_(session, body) {
-  // Name alone is enough (live search while typing); father's name narrows it if given.
+  // Name alone is enough (live search while typing); father's name and district narrow it.
   const nameWords = misWords_(body.name);
   const fatherWords = misWords_(body.father);
+  const district = misNorm_(body.district);
   if (!nameWords.length || nameWords.join('').length < 3) {
     return { ok: false, error: 'छात्र का नाम लिखें (कम से कम 3 अक्षर)।' };
   }
@@ -376,7 +379,8 @@ function misSearch_(session, body) {
     : misNorm_(student.district) === misNorm_(session.district) ? 1 : 2;
   const startsWith = student => misWords_(student.name)[0] && misWords_(student.name)[0].indexOf(nameWords[0]) === 0 ? 0 : 1;
   const hits = misListStudents_().filter(student =>
-    misMatches_(student.name, nameWords) && (!fatherWords.length || misMatches_(student.father, fatherWords)))
+    misMatches_(student.name, nameWords) && (!fatherWords.length || misMatches_(student.father, fatherWords)) &&
+    (!district || misNorm_(student.district) === district))
     .sort((a, b) => rank(a) - rank(b) || startsWith(a) - startsWith(b) || a.name.localeCompare(b.name));
   return {
     ok: true,

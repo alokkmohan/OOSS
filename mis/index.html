@@ -102,8 +102,13 @@ td small{display:block;color:var(--muted)}
 .mini{height:4px;border-radius:999px;background:#d8f3ec;margin-top:4px;min-width:60px;overflow:hidden}
 .mini i{display:block;height:100%;background:var(--aqua);border-radius:999px}
 .zero{color:#9aa3b5}
-.combo{position:relative;max-width:760px}
-.combo input{font-size:1.1rem;padding:12px 46px 12px 14px;border-color:#b9cdf3;background:#fff}
+.combo{position:relative}
+.searchrow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,1fr);gap:10px;align-items:end}
+.searchrow input,.searchrow select{font-size:1.05rem;padding:11px 14px;border-color:#b9cdf3;background:#fff}
+.searchrow .namebox{position:relative}
+.searchrow .namebox input{padding-right:46px}
+.searchrow .field label small{color:var(--muted);font-weight:500}
+@media(max-width:700px){.searchrow{grid-template-columns:1fr}}
 .suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:#fff;border:1px solid #c9d6ee;border-radius:14px;box-shadow:0 14px 36px rgba(23,32,51,.2);max-height:440px;overflow:auto}
 .suggest .head{position:sticky;top:0;z-index:1;background:#f1f5fd;padding:8px 14px;font-size:.88rem;font-weight:600;color:#3b4a6b;border-bottom:1px solid var(--rule)}
 .opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid #eef1f6;cursor:pointer;border-left:4px solid transparent}
@@ -115,7 +120,7 @@ td small{display:block;color:var(--muted)}
 .opt.newopt{color:#0b5e1d;font-weight:700;background:#f2fbf4;grid-template-columns:1fr}
 .opt.newopt:hover,.opt.newopt.active{background:#e3f5e7;border-left-color:var(--green)}
 mark{background:#ffe9a8;color:inherit;padding:0 1px;border-radius:3px}
-.spin{position:absolute;right:14px;top:14px;width:20px;height:20px;border:3px solid #cfe0fb;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+.spin{position:absolute;right:14px;bottom:13px;width:20px;height:20px;border:3px solid #cfe0fb;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
@@ -187,11 +192,17 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
 
       <section class="card" aria-labelledby="searchTitle">
         <div><h2 id="searchTitle">छात्र आया है? नाम लिखकर खोजें</h2>
-        <p class="muted">छात्र का नाम लिखते ही Out of School सूची (लगभग 40,000 छात्र) में से मिलते नाम नीचे दिखेंगे। पिता का नाम, ज़िला और स्कूल देखकर सही छात्र चुनें। न मिले तो नया छात्र जोड़ें।</p></div>
+        <p class="muted">छात्र का नाम लिखते ही Out of School सूची (लगभग 40,000 छात्र) में से मिलते नाम नीचे दिखेंगे। सूची लंबी हो तो पिता का नाम या ज़िला भी भरें, सूची छोटी हो जाएगी। सही छात्र चुनें, न मिले तो नया छात्र जोड़ें।</p></div>
         <div class="combo">
-          <label for="sName" class="sr-only">छात्र का नाम</label>
-          <input id="sName" maxlength="80" autocomplete="off" spellcheck="false" placeholder="छात्र का नाम लिखें, जैसे: alok" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list">
-          <span class="spin" id="searchSpin" hidden></span>
+          <div class="searchrow">
+            <div class="field namebox"><label for="sName">छात्र का नाम *</label>
+              <input id="sName" maxlength="80" autocomplete="off" spellcheck="false" placeholder="जैसे: alok" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list">
+              <span class="spin" id="searchSpin" hidden></span></div>
+            <div class="field"><label for="sFather">पिता का नाम <small>(सूची छोटी करने के लिए)</small></label>
+              <input id="sFather" maxlength="80" autocomplete="off" spellcheck="false" placeholder="जैसे: ram"></div>
+            <div class="field"><label for="sDistrict">ज़िला <small>(अगर पता हो)</small></label>
+              <select id="sDistrict"><option value="">सभी ज़िले</option></select></div>
+          </div>
           <div class="suggest" id="suggest" role="listbox" aria-label="मिलते हुए छात्र" hidden></div>
         </div>
         <p class="msg" id="searchMessage" role="status" aria-live="polite"></p>
@@ -211,7 +222,7 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
         </div>
         <fieldset class="field">
           <legend>NIOS में प्रवेश हो गया?</legend>
-          <label class="radio"><input type="radio" name="nios" value="no" checked> अभी नहीं, NIOS पर entry बाकी है (यह छात्र pending सूची में जाएगा, NIOS मित्र entry करेंगे)</label>
+          <label class="radio"><input type="radio" name="nios" value="no" checked> अभी नहीं, NIOS पर entry बाकी है</label>
           <label class="radio"><input type="radio" name="nios" value="yes"> हाँ, NIOS में प्रवेश हो गया</label>
         </fieldset>
         <div class="field" id="enrolField" hidden style="max-width:360px">
@@ -385,6 +396,10 @@ async function loadCentre(){
   try {
     const r = await api({action:"home", token:state.token});
     state.entries = r.entries; state.list = r.list; state.status = r.status || {};
+    const own = state.centre.district, ds = r.districts || [];
+    $("sDistrict").innerHTML = `<option value="">सभी ज़िले</option>` +
+      (ds.includes(own) ? `<option value="${esc(own)}">${esc(own)} (आपका ज़िला)</option>` : "") +
+      ds.filter(d => d !== own).map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
     say($("appMessage"), "");
   } catch (e) { say($("appMessage"), e.message, "err"); }
   renderCentre();
@@ -447,27 +462,30 @@ function highlight(name, words){
 }
 function onNameInput(){
   const q = $("sName").value, words = typedWords(q);
+  const fatherWords = typedWords($("sFather").value), district = $("sDistrict").value;
   clearTimeout(searchTimer); searchSeq++;
   $("formPanel").hidden = true; say($("searchMessage"), "");
   if (words.join("").length < 3) {
     state.results = []; state.searchDone = false; closeSuggest(); $("searchSpin").hidden = true;
-    if (q.trim()) say($("searchMessage"), "कम से कम 3 अक्षर लिखें।");
+    if (q.trim() || fatherWords.length || district) say($("searchMessage"), "पहले छात्र का नाम लिखें (कम से कम 3 अक्षर)।");
     return;
   }
-  if (lastSearch && lastSearch.total === lastSearch.students.length && lastSearch.words.length <= words.length
-      && lastSearch.words.every((w, i) => words[i].startsWith(w))) {
-    state.results = lastSearch.students.filter(st => nameMatches(st.name, words));
-    state.total = state.results.length; state.words = words; state.searchDone = true;
+  // The last answer was complete and the new query only narrows it: filter in the browser.
+  const covers = (old, now) => old.length <= now.length && old.every((w, i) => now[i].startsWith(w));
+  const L = lastSearch;
+  if (L && L.total === L.students.length && covers(L.words, words) && covers(L.fatherWords, fatherWords) && (!L.district || L.district === district)) {
+    state.results = L.students.filter(st => nameMatches(st.name, words) && (!fatherWords.length || nameMatches(st.father, fatherWords)) && (!district || st.district === district));
+    Object.assign(state, {total:state.results.length, words, fatherWords, searchDone:true});
     $("searchSpin").hidden = true; renderSuggest(); return;
   }
   const seq = searchSeq;
   $("searchSpin").hidden = false;
   searchTimer = setTimeout(async () => {
     try {
-      const r = await api({action:"search", token:state.token, name:q.trim()});
+      const r = await api({action:"search", token:state.token, name:q.trim(), father:$("sFather").value.trim(), district});
       if (seq !== searchSeq) return;
-      lastSearch = {words, total:r.total, students:r.students};
-      state.results = r.students; state.total = r.total; state.words = words; state.searchDone = true;
+      lastSearch = {words, fatherWords, district, total:r.total, students:r.students};
+      Object.assign(state, {results:r.students, total:r.total, words, fatherWords, searchDone:true});
       renderSuggest();
     } catch (e) { if (seq === searchSeq) { closeSuggest(); say($("searchMessage"), e.message, "err"); } }
     finally { if (seq === searchSeq) $("searchSpin").hidden = true; }
@@ -481,14 +499,14 @@ function suggestOption(s, i, words){
   const place = [s.district, s.block].filter(Boolean).map(esc).join(", ");
   return `<div class="${cls}" role="option" id="opt${i}" data-pick="${i}" aria-selected="false"><div>
       <b>${highlight(s.name, words)}</b>${s.own ? `<span class="tag">आपका केंद्र</span>` : ""}
-      <small>पिता: ${esc(s.father || "-")}${s.mother ? " · माता: " + esc(s.mother) : ""}${s.mobile ? " · Mobile: " + esc(s.mobile) : ""}</small>
+      <small>पिता: ${s.father ? highlight(s.father, state.fatherWords || []) : "-"}${s.mother ? " · माता: " + esc(s.mother) : ""}${s.mobile ? " · Mobile: " + esc(s.mobile) : ""}</small>
       <small>${place}${s.school ? " · स्कूल: " + esc(s.school) : ""} · PEN ${esc(s.pen)}${s.own ? "" : " · सूची: " + esc(s.listedName)}</small>
     </div>${side}</div>`;
 }
 function renderSuggest(){
   if (!state.searchDone) return closeSuggest();
   const r = state.results, words = state.words || [];
-  const head = r.length ? (state.total > r.length ? `${fmt(state.total)} छात्र मिले, पहले ${r.length} दिखाए गए। नाम और पूरा लिखें (जैसे: alok kumar)।` : `${fmt(state.total)} छात्र मिले। सही छात्र चुनें।`)
+  const head = r.length ? (state.total > r.length ? `${fmt(state.total)} छात्र मिले, पहले ${r.length} दिखाए गए। सूची छोटी करने के लिए पिता का नाम या ज़िला भरें।` : `${fmt(state.total)} छात्र मिले। सही छात्र चुनें।`)
     : "इस नाम का कोई छात्र सूची में नहीं मिला।";
   $("suggest").innerHTML = `<div class="head">${head}</div>` + r.map((st, i) => suggestOption(st, i, words)).join("") +
     `<div class="opt newopt" role="option" id="optNew" data-new aria-selected="false">+ सूची में नहीं है? इसे नया छात्र जोड़ें</div>`;
@@ -507,7 +525,7 @@ function pickStudent(i){
   if (st.addedBy) return say($("searchMessage"), `${st.name} पहले से ${st.addedBy} की सूची में जुड़ा है।`, "err");
   closeSuggest(); openForm({mode:"list", student:st});
 }
-function resetSearch(){ searchSeq++; lastSearch = null; state.results = []; state.searchDone = false; $("sName").value = ""; closeSuggest(); }
+function resetSearch(){ searchSeq++; lastSearch = null; state.results = []; state.searchDone = false; $("sName").value = ""; $("sFather").value = ""; $("sDistrict").value = ""; closeSuggest(); }
 function openForm(form){
   state.form = form;
   const isNew = form.mode === "new";
@@ -853,6 +871,12 @@ $("userId").addEventListener("keydown", e => { if (e.key === "Enter") $("passwor
 $("loginSwitch").addEventListener("click", () => setLoginMode(!state.admin));
 document.querySelectorAll("[data-logout]").forEach(b => b.addEventListener("click", logout));
 $("sName").addEventListener("input", onNameInput);
+$("sFather").addEventListener("input", onNameInput);
+$("sDistrict").addEventListener("change", onNameInput);
+$("sFather").addEventListener("keydown", e => {
+  if (["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(e.key)) { e.preventDefault(); $("sName").dispatchEvent(new KeyboardEvent("keydown", {key:e.key})); }
+});
+$("sFather").addEventListener("focus", () => { if (state.searchDone && $("sName").value.trim()) renderSuggest(); });
 $("sName").addEventListener("focus", () => { if (state.searchDone && $("sName").value.trim()) renderSuggest(); });
 $("sName").addEventListener("keydown", e => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if ($("suggest").hidden && state.searchDone) renderSuggest(); moveActive(e.key === "ArrowDown" ? 1 : -1); }
