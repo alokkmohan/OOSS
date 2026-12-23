@@ -19,10 +19,13 @@ What it counts, per centre, district and state:
    dropdown with father, mother, district, school and PEN; own centre first, then
    the same district. The list is cached on the server for an hour (gzipped
    chunks) so the live search does not re-read the sheet.
-3. Pick the right student. If the student is not in the list, add them with
-   "+ नया छात्र जोड़ें": name and father's name required; mother's name, mobile
-   and Aadhaar optional (Aadhaar: 12 digits with a valid check digit, unique
-   across centres, shown to centres only as XXXX XXXX 1234).
+3. Pick the right student, or, if the student is not in the list, add them with
+   "+ नया छात्र जोड़ें" (name, father's name, mother's name). Every added student
+   needs the current mobile number and the full Aadhaar number (proof for NIOS);
+   for a listed student the survey mobile is filled in and can be changed.
+   Aadhaar: 12 digits with a valid check digit, unique across all centres, shown
+   to centres only as XXXX XXXX 1234; the full number is only in the admin's NIOS
+   pending list.
 4. Choose whether the NIOS admission is done. Pending students go to the admin's
    NIOS pending list, which is shared with NIOS so the NIOS Mitra can complete
    the entry. Later, press "NIOS प्रवेश हो गया" in the centre's list to update it.

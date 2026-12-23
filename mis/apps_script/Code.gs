@@ -388,30 +388,25 @@ function misSearch_(session, body) {
 function misAdd_(session, body) {
   const nios = body.nios === true;
   const enrolment = nios ? misClean_(body.enrolment, 40) : '';
+  // Every student a centre adds needs a current mobile and the full Aadhaar (proof for NIOS).
+  const mobile = misMobile_(body.mobile);
+  if (!mobile) return { ok: false, error: 'छात्र का सही 10 अंकों का mobile नंबर लिखें।' };
+  const aadhaar = misAadhaar_(body.aadhaar);
+  if (!aadhaar) return { ok: false, error: 'छात्र का सही 12 अंकों का Aadhaar नंबर लिखें।' };
   let base;
   if (body.pen) {
     const pen = String(body.pen).trim();
     const student = misListStudents_().find(item => item.pen === pen);
     if (!student) return { ok: false, error: 'यह छात्र सूची में नहीं मिला।' };
     base = {
-      type: 'List', pen: pen, name: student.name, father: student.father, mobile: student.mobile,
-      listedUdise: student.centre, listedName: student.centreName, mother: student.mother, aadhaar: ''
+      type: 'List', pen: pen, name: student.name, father: student.father, mobile: mobile,
+      listedUdise: student.centre, listedName: student.centreName, mother: student.mother, aadhaar: aadhaar
     };
   } else {
     const name = misClean_(body.name, 120);
     const father = misClean_(body.father, 120);
     if (!misWords_(name).length || !misWords_(father).length) {
       return { ok: false, error: 'नए छात्र का नाम और पिता का नाम लिखें।' };
-    }
-    let mobile = '';
-    if (String(body.mobile || '').trim()) {
-      mobile = misMobile_(body.mobile);
-      if (!mobile) return { ok: false, error: 'सही 10 अंकों का mobile नंबर लिखें, या खाना खाली छोड़ दें।' };
-    }
-    let aadhaar = '';
-    if (String(body.aadhaar || '').trim()) {
-      aadhaar = misAadhaar_(body.aadhaar);
-      if (!aadhaar) return { ok: false, error: 'सही 12 अंकों का Aadhaar नंबर लिखें, या खाना खाली छोड़ दें।' };
     }
     base = { type: 'New', pen: '', name: name, father: father, mobile: mobile, listedUdise: '', listedName: '',
       mother: misClean_(body.mother, 120), aadhaar: aadhaar };
@@ -435,12 +430,12 @@ function misAdd_(session, body) {
       const duplicate = rows.some(row => misCode_(row[MIS_COL.udise]) === session.udise &&
         misNorm_(misPlain_(row[MIS_COL.name])) + '|' + misNorm_(misPlain_(row[MIS_COL.father])) === key);
       if (duplicate) return { ok: false, error: 'इसी नाम और पिता के नाम वाला छात्र आपकी सूची में पहले से है।' };
-      const sameAadhaar = base.aadhaar && rows.find(row => String(row[MIS_COL.aadhaar] || '').replace(/\D/g, '') === base.aadhaar);
-      if (sameAadhaar) {
-        return { ok: false, error: misCode_(sameAadhaar[MIS_COL.udise]) === session.udise
-          ? 'इस Aadhaar नंबर वाला छात्र आपकी सूची में पहले से है।'
-          : 'इस Aadhaar नंबर वाला छात्र पहले से ' + sameAadhaar[MIS_COL.centreName] + ' की सूची में जुड़ा है।' };
-      }
+    }
+    const sameAadhaar = rows.find(row => String(row[MIS_COL.aadhaar] || '').replace(/\D/g, '') === base.aadhaar);
+    if (sameAadhaar) {
+      return { ok: false, error: misCode_(sameAadhaar[MIS_COL.udise]) === session.udise
+        ? 'इस Aadhaar नंबर वाला छात्र आपकी सूची में पहले से है।'
+        : 'इस Aadhaar नंबर वाला छात्र पहले से ' + sameAadhaar[MIS_COL.centreName] + ' की सूची में जुड़ा है।' };
     }
 
     const now = new Date().toISOString();
@@ -589,7 +584,7 @@ function misPendingList_() {
       district: entry.district, block: entry.block, centreName: entry.centreName, udise: entry.udise, ai: centre.ai || '',
       type: entry.type, pen: entry.pen, name: entry.name, father: entry.father,
       mother: entry.mother || (student ? student.mother : ''),
-      mobile: entry.mobile || (student ? student.mobile : ''),
+      mobile: entry.mobile,
       aadhaar: String(row[MIS_COL.aadhaar] || '').replace(/\D/g, ''), addedOn: entry.addedOn
     };
   }).sort((a, b) => a.district.localeCompare(b.district) || a.centreName.localeCompare(b.centreName) || a.name.localeCompare(b.name));

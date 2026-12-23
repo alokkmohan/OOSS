@@ -204,8 +204,10 @@ footer{border-top:1px solid var(--rule);padding-top:12px;color:var(--muted);font
           <div class="field"><label for="nName">छात्र का नाम *</label><input id="nName" maxlength="120" autocomplete="off"></div>
           <div class="field"><label for="nFather">पिता का नाम *</label><input id="nFather" maxlength="120" autocomplete="off"></div>
           <div class="field"><label for="nMother">माता का नाम</label><input id="nMother" maxlength="120" autocomplete="off"></div>
-          <div class="field"><label for="nMobile">Mobile नंबर</label><input id="nMobile" type="tel" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10 अंक"></div>
-          <div class="field"><label for="nAadhaar">Aadhaar नंबर</label><input id="nAadhaar" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="12 अंक"></div>
+        </div>
+        <div class="formgrid" id="idFields" hidden>
+          <div class="field"><label for="nMobile">छात्र / अभिभावक का Mobile नंबर *</label><input id="nMobile" type="tel" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10 अंक, अभी चालू नंबर"></div>
+          <div class="field"><label for="nAadhaar">छात्र का Aadhaar नंबर *</label><input id="nAadhaar" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="पूरे 12 अंक"></div>
         </div>
         <fieldset class="field">
           <legend>NIOS में प्रवेश हो गया?</legend>
@@ -510,8 +512,14 @@ function openForm(form){
   state.form = form;
   const isNew = form.mode === "new";
   $("newFields").hidden = !isNew;
-  if (form.mode === "list") { $("formTitle").textContent = "सूची वाले छात्र को अपनी सूची में जोड़ें"; $("formMeta").textContent = `${form.student.name} · पिता ${form.student.father} · PEN ${form.student.pen}`; }
-  if (isNew) { $("formTitle").textContent = "नया छात्र जोड़ें (जो सूची में नहीं है)"; $("formMeta").textContent = "नाम और पिता का नाम ज़रूरी है।"; $("nName").value = $("sName").value.trim(); $("nFather").value = ""; $("nMother").value = ""; $("nMobile").value = ""; $("nAadhaar").value = ""; }
+  $("idFields").hidden = form.mode === "update";
+  $("nAadhaar").value = "";
+  if (form.mode === "list") {
+    $("formTitle").textContent = "सूची वाले छात्र को अपनी सूची में जोड़ें";
+    $("formMeta").textContent = `${form.student.name} · पिता ${form.student.father} · PEN ${form.student.pen} · अभी का mobile नंबर और Aadhaar भरें (NIOS के लिए ज़रूरी)`;
+    $("nMobile").value = /^\d{10}$/.test(form.student.mobile || "") ? form.student.mobile : "";
+  }
+  if (isNew) { $("formTitle").textContent = "नया छात्र जोड़ें (जो सूची में नहीं है)"; $("formMeta").textContent = "नाम, पिता का नाम, mobile और Aadhaar ज़रूरी हैं।"; $("nName").value = $("sName").value.trim(); $("nFather").value = ""; $("nMother").value = ""; $("nMobile").value = ""; }
   if (form.mode === "update") { $("formTitle").textContent = "NIOS प्रवेश की स्थिति बदलें"; $("formMeta").textContent = `${form.entry.name} · पिता ${form.entry.father}`; }
   const yes = form.mode === "update" ? (form.preset ?? form.entry.nios) : false;
   document.querySelector(`input[name=nios][value=${yes ? "yes" : "no"}]`).checked = true;
@@ -519,7 +527,9 @@ function openForm(form){
   syncEnrol(); say($("formMessage"), "");
   $("formPanel").hidden = false;
   $("formPanel").scrollIntoView({behavior:"smooth", block:"start"});
-  (isNew ? ($("nName").value ? $("nFather") : $("nName")) : document.querySelector("input[name=nios]:checked")).focus({preventScroll:true});
+  (isNew ? ($("nName").value ? $("nFather") : $("nName"))
+    : form.mode === "list" ? ($("nMobile").value ? $("nAadhaar") : $("nMobile"))
+    : document.querySelector("input[name=nios]:checked")).focus({preventScroll:true});
 }
 function syncEnrol(){ $("enrolField").hidden = document.querySelector("input[name=nios]:checked").value !== "yes"; }
 async function save(){
@@ -527,12 +537,15 @@ async function save(){
   const nios = document.querySelector("input[name=nios]:checked").value === "yes";
   const enrolment = $("enrolment").value.trim();
   let body;
-  if (f.mode === "list") body = {action:"add", pen:f.student.pen, nios, enrolment};
+  const ids = {mobile:$("nMobile").value.trim(), aadhaar:$("nAadhaar").value.replace(/[\s-]/g, "")};
+  if (f.mode === "list") body = {action:"add", pen:f.student.pen, ...ids, nios, enrolment};
   if (f.mode === "new") {
-    body = {action:"add", name:$("nName").value.trim(), father:$("nFather").value.trim(), mother:$("nMother").value.trim(),
-      mobile:$("nMobile").value.trim(), aadhaar:$("nAadhaar").value.replace(/[\s-]/g, ""), nios, enrolment};
-    if (body.aadhaar && !/^\d{12}$/.test(body.aadhaar)) return say($("formMessage"), "Aadhaar नंबर 12 अंकों का होता है।", "err");
+    body = {action:"add", name:$("nName").value.trim(), father:$("nFather").value.trim(), mother:$("nMother").value.trim(), ...ids, nios, enrolment};
     if (body.name.length < 2 || body.father.length < 2) return say($("formMessage"), "छात्र और पिता का नाम लिखें।", "err");
+  }
+  if (f.mode !== "update") {
+    if (ids.mobile.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "").length !== 10) return say($("formMessage"), "छात्र का 10 अंकों का mobile नंबर लिखें।", "err");
+    if (!/^\d{12}$/.test(ids.aadhaar)) return say($("formMessage"), "छात्र का पूरा 12 अंकों का Aadhaar नंबर लिखें।", "err");
   }
   if (f.mode === "update") body = {action:"update", id:f.entry.id, nios, enrolment};
   body.token = state.token;
